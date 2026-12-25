@@ -1,0 +1,8 @@
+First public version of WiFighter:
+* Modi Ji against Gandhi Ji in the loudest news studio of India
+* Friend battle over the same Wi-Fi or hotspot
+* Computer opponent: Easy, Medium, Hard
+* Practice with move list and hit boxes
+* Combos, Supers and finishers
+
+New and hardly tried on phones yet: please report how it runs.

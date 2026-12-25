@@ -1,0 +1,9 @@
+WiFighter is a fighting game with Indian meme characters for two friends on the same Wi-Fi or hotspot. No internet, no account, no ads.
+
+* Two fighters: Modi Ji hits hard, Gandhi Ji waits and answers
+* Funny powers: Mic Drop, Jhappi Grab, 56-inch Chest, Salt Wave, Charkha Shield, Dandi March
+* Combos, blocks, throws, Supers and finishers
+* Friend battle over Wi-Fi: search, QR code or address
+* Computer opponent with three levels, and practice
+
+A parody made for fun, not connected to any person or party. Free and open source.

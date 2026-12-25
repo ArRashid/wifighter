@@ -1,0 +1,52 @@
+# 🔧 Publish a WiFighter version
+
+> A tag builds the signed app on GitHub and puts it on the release page.
+
+```mermaid
+flowchart LR
+    A[Raise the version] --> B[Tag v1.0.1]
+    B --> C[GitHub: tests]
+    C --> D[GitHub: build and sign]
+    D --> E[Release page]
+```
+
+## 🚨 Before you start
+
+| Risk | Effect |
+|---|---|
+| Release key or password lost | Nobody can update; everybody has to install anew |
+| Release key stolen | Others can publish fake updates |
+| App ID changed | Phones treat it as another app |
+
+🔐 Keep two copies of the key outside this computer. Never put it into the repository.
+
+## 📋 Once
+
+| What | How |
+|---|---|
+| Release key | `wifighter-release.keystore` and `wifighter-release.password.txt` in `~/Android/keys` |
+| Secret `WIFIGHTER_KEYSTORE_BASE64` | `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME/Android/keys/wifighter-release.keystore")) \| gh secret set WIFIGHTER_KEYSTORE_BASE64` |
+| Secret `WIFIGHTER_KEYSTORE_PASSWORD` | `(Get-Content "$HOME/Android/keys/wifighter-release.password.txt" -Raw).Trim() \| gh secret set WIFIGHTER_KEYSTORE_PASSWORD` |
+
+## 🔧 Each version
+
+| # | Step | Result |
+|---|---|---|
+| 1 | Raise `config/version` in `project.godot`, and `version/name` and `version/code` in both presets of `export_presets.cfg` | `build_release.ps1` accepts it |
+| 2 | Write `fastlane/metadata/android/en-US/changelogs/<code>.txt` and a row in `CHANGELOG.md` | Text of the release |
+| 3 | `pwsh tools/run_checks.ps1` | `0 failed` everywhere |
+| 4 | `pwsh tools/build_release.ps1`, then try the app on a phone | `Built .../WiFighter-<version>.apk` |
+| 5 | Commit, `git tag v<version>`, `git push origin main v<version>` | The workflow "Release" starts |
+
+## 🧪 Check and undo
+
+| Task | Command |
+|---|---|
+| Look at it | `gh release view v<version>` |
+| Take it back | `gh release delete v<version> --cleanup-tag`, then publish a repaired, higher version |
+
+| Problem | Reason |
+|---|---|
+| Android: "App not installed" | An app with the same ID but another key is installed: remove it first |
+| Key or password missing | The two secrets are not set |
+| "Recordings are in the app" | A clip is outside `assets/audio/memes/`, or the wrong preset was used |

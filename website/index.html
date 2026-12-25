@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiFighter: funny offline 1v1 fighting game for Android, free</title>
+<meta name="description" content="WiFighter is a free, open source Android fighting game with Indian meme characters, for two friends on the same Wi-Fi or hotspot. Combos, Supers, finishers. No internet, no ads.">
+<link rel="canonical" href="https://arrashid.github.io/wifighter/">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="preload" as="image" href="img/wifighter-key-art.webp">
+<meta name="theme-color" content="#0b0f24">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WiFighter">
+<meta property="og:title" content="WiFighter: connect karo, phir thoko">
+<meta property="og:description" content="A funny 1v1 fighting game for friends on the same Wi-Fi. Free and open source.">
+<meta property="og:url" content="https://arrashid.github.io/wifighter/">
+<meta property="og:image" content="https://arrashid.github.io/wifighter/img/wifighter-android-fighting-game.jpg">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": ["VideoGame", "MobileApplication"], "name": "WiFighter", "alternateName": ["Wi-Fi Fighter", "WiFighter game"], "url": "https://arrashid.github.io/wifighter/", "description": "Free, open source 1v1 fighting game for Android with Indian meme characters, for two friends on the same Wi-Fi or hotspot.", "image": "https://arrashid.github.io/wifighter/img/wifighter-android-fighting-game.jpg", "screenshot": "https://arrashid.github.io/wifighter/img/kick-combo-news-studio.webp", "genre": ["Fighting", "Parody"], "gamePlatform": "Android", "operatingSystem": "Android 7.0 or newer", "applicationCategory": "GameApplication", "playMode": ["SinglePlayer", "MultiPlayer"], "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 2}, "inLanguage": ["en", "hi-Latn"], "isAccessibleForFree": true, "license": "https://www.gnu.org/licenses/gpl-3.0.html", "downloadUrl": "https://github.com/ArRashid/wifighter/releases/latest", "sameAs": ["https://github.com/ArRashid/wifighter"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can I play WiFighter without internet?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Both phones only need the same Wi-Fi, or the hotspot of one phone. The fight runs directly between them. Against the computer you need no connection at all."}}, {"@type": "Question", "name": "How does my friend join?", "acceptedAnswer": {"@type": "Answer", "text": "One player taps Friend battle and Host a fight. The other one taps the name in the list, or scans the QR code on the screen. Both need the same version of the game."}}, {"@type": "Question", "name": "Is there a computer opponent?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, with three levels: Easy, Medium and Hard. There is also a practice mode where you can try every move without a clock."}}, {"@type": "Question", "name": "Do the characters speak?", "acceptedAnswer": {"@type": "Answer", "text": "They speak in subtitles, with grunts and hit sounds. The game contains no recordings or imitations of real people's voices."}}, {"@type": "Question", "name": "Is WiFighter free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It has no ads, no account, no purchases and no tracking. The code is open source under the GPL 3.0 licence."}}, {"@type": "Question", "name": "Which phones does it run on?", "acceptedAnswer": {"@type": "Answer", "text": "Android 7 or newer with a 64 bit ARM processor. The game is new and has hardly been tried on real phones, so reports are very welcome. There is no iPhone version."}}, {"@type": "Question", "name": "Why does Android warn me during the installation?", "acceptedAnswer": {"@type": "Answer", "text": "Because the app comes from GitHub and not from a store. Android asks you once to allow installing apps from your browser."}}, {"@type": "Question", "name": "Is this political?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is a friendly parody made for fun. It is not connected to, or approved by, any person, party, film or TV channel."}}]}]</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0f24;color:#f1f3ff;font:18px/1.6 system-ui,"Segoe UI",Roboto,sans-serif}
+a{color:#ffd21f}
+.wrap{max-width:1080px;margin:auto;padding:0 20px}
+header{text-align:center;border-bottom:4px solid #e21f2f;padding-bottom:34px}
+header>img{display:block;width:100%;height:min(42.5vw,66vh);min-height:200px;object-fit:cover;object-position:50% 100%}
+h1{font-size:clamp(1.5rem,3.6vw,2.3rem);line-height:1.2;margin:30px 0 10px}
+header p{max-width:36em;margin:0 auto 24px}
+h2{font-size:1.7rem;line-height:1.25;margin:60px 0 16px}
+h3{margin:0 0 4px;font-size:1.12rem}
+.tag{color:#ffd21f;font-weight:700}
+.btn{display:inline-block;padding:13px 28px;background:#e21f2f;color:#fff;font-weight:700;text-decoration:none;margin:0 6px 10px;transform:skewX(-8deg)}
+.btn.two{background:#26326b}
+.btn:hover,.btn:focus-visible{filter:brightness(1.15)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:22px}
+.card{background:#141a3a;padding:20px;border-top:4px solid} .modi{border-color:#ff8a24} .gandhi{border-color:#46beaa}
+.card h3{font-size:1.4rem} .modi h3{color:#ff9d47} .gandhi h3{color:#5fd0bd} .card p{margin:0 0 10px}
+table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:7px 12px 7px 0;border-top:1px solid #ffffff1f;vertical-align:top} th{white-space:nowrap} td{color:#c3c9e8}
+figure{margin:0} figure img{width:100%;height:auto;display:block}
+figcaption{padding-top:8px;color:#aab1d6} figcaption b{color:#f1f3ff}
+ol{padding-left:1.3em} li{margin-bottom:8px}
+details{border-top:1px solid #ffffff29;padding:14px 0} summary{cursor:pointer;font-weight:600} details p{margin:8px 0 0;color:#c3c9e8}
+footer{margin-top:70px;padding:28px 0 44px;border-top:1px solid #ffffff29;color:#aab1d6}
+</style>
+</head>
+<body>
+<header>
+<img src="img/wifighter-key-art.webp" width="1600" height="680" alt="WiFighter: Modi Ji and Gandhi Ji ready to fight">
+<div class="wrap">
+<h1>The funny 1v1 fighting game for friends on the same Wi-Fi</h1>
+<p><span class="tag">Connect karo. Phir thoko.</span> Indian meme characters, silly powers and fair rules, in the loudest news studio of India. Free and open source, for Android.</p>
+<a class="btn" href="https://github.com/ArRashid/wifighter/releases/latest">Download for Android</a>
+<a class="btn two" href="https://github.com/ArRashid/wifighter">Source code on GitHub</a>
+</div></header>
+<main class="wrap">
+<h2>Two fighters</h2>
+<div class="grid">
+<div class="card modi"><h3>Modi Ji</h3><p>Power. Slow, but every hit counts.</p><table><tr><th>Mic Drop</th><td>Throws a wave of sound across the studio</td></tr><tr><th>Jhappi Grab</th><td>Runs in and hugs; cannot be blocked</td></tr><tr><th>56-inch Chest</th><td>Takes a hit without stopping, then strikes</td></tr><tr><th>Super</th><td>Surprise Landing: the plane lands on the opponent</td></tr></table></div>
+<div class="card gandhi"><h3>Gandhi Ji</h3><p>Counter. Waits, catches, punishes.</p><table><tr><th>Salt Wave</th><td>Throws salt along the floor</td></tr><tr><th>Lathi Sweep</th><td>A long, low sweep with the stick</td></tr><tr><th>Charkha Shield</th><td>Catches a hit and answers it</td></tr><tr><th>Super</th><td>Dandi March: the whole march runs over the opponent</td></tr></table></div>
+</div>
+<h2>How it looks</h2>
+<div class="grid">
+<figure><img src="img/kick-combo-news-studio.webp" width="1280" height="576" loading="lazy" alt="Modi Ji kicks Gandhi Ji in a TV news studio"><figcaption><b>Combos.</b> Punch, punch, kick, special, Super.</figcaption></figure>
+<figure><img src="img/dandi-march-super.webp" width="1280" height="576" loading="lazy" alt="A crowd with a flag runs over the opponent"><figcaption><b>Dandi March.</b> The whole march comes along.</figcaption></figure>
+<figure><img src="img/surprise-landing-super.webp" width="1280" height="576" loading="lazy" alt="A plane lands on the opponent"><figcaption><b>Surprise Landing.</b> The plane comes down on the opponent.</figcaption></figure>
+<figure><img src="img/khatam-karo-finisher.webp" width="1280" height="576" loading="lazy" alt="The words Khatam karo over a dizzy fighter"><figcaption><b>Khatam karo!</b> End the match with a finisher.</figcaption></figure>
+<figure><img src="img/choose-fighter.webp" width="1280" height="576" loading="lazy" alt="Choosing the fighters and the level of the computer"><figcaption><b>Choose.</b> Three levels of the computer.</figcaption></figure>
+<figure><img src="img/versus-modi-ji-gandhi-ji.webp" width="1280" height="576" loading="lazy" alt="Modi Ji and Gandhi Ji face each other before the fight"><figcaption><b>Versus.</b> Power against patience.</figcaption></figure>
+</div>
+<h2>What you get</h2>
+<div class="grid">
+<div><h3>Friend battle over Wi-Fi</h3>Two phones, one Wi-Fi or hotspot. No server, no account, no mobile data.</div>
+<div><h3>Made for quick fingers</h3>Your own buttons answer quickly, even when the connection is poor.</div>
+<div><h3>Computer opponent</h3>Easy, Medium and Hard. It never cheats, it only reacts faster.</div>
+<div><h3>Real fighting rules</h3>Blocks, throws, counters, combos and a power bar. Jokes never decide a fight.</div>
+<div><h3>Practice</h3>Try every move without a clock, with hit boxes if you like.</div>
+<div><h3>No ads, no tracking</h3>Nothing to buy. The camera is only used to scan a friend's QR code.</div>
+</div>
+<h2>How to fight a friend without internet</h2>
+<ol>
+<li>Connect both phones to the same Wi-Fi, or one to the hotspot of the other.</li>
+<li>Both tap <b>Friend battle</b>, one of them then taps <b>Host a fight</b>.</li>
+<li>The other one taps the name in the list, or scans the QR code.</li>
+<li>Choose your fighters and tap <b>Ready</b>.</li>
+</ol>
+<h2>Questions</h2>
+<details><summary>Can I play WiFighter without internet?</summary><p>Yes. Both phones only need the same Wi-Fi, or the hotspot of one phone. The fight runs directly between them. Against the computer you need no connection at all.</p></details><details><summary>How does my friend join?</summary><p>One player taps Friend battle and Host a fight. The other one taps the name in the list, or scans the QR code on the screen. Both need the same version of the game.</p></details><details><summary>Is there a computer opponent?</summary><p>Yes, with three levels: Easy, Medium and Hard. There is also a practice mode where you can try every move without a clock.</p></details><details><summary>Do the characters speak?</summary><p>They speak in subtitles, with grunts and hit sounds. The game contains no recordings or imitations of real people&#x27;s voices.</p></details><details><summary>Is WiFighter free?</summary><p>Yes. It has no ads, no account, no purchases and no tracking. The code is open source under the GPL 3.0 licence.</p></details><details><summary>Which phones does it run on?</summary><p>Android 7 or newer with a 64 bit ARM processor. The game is new and has hardly been tried on real phones, so reports are very welcome. There is no iPhone version.</p></details><details><summary>Why does Android warn me during the installation?</summary><p>Because the app comes from GitHub and not from a store. Android asks you once to allow installing apps from your browser.</p></details><details><summary>Is this political?</summary><p>No. It is a friendly parody made for fun. It is not connected to, or approved by, any person, party, film or TV channel.</p></details>
+<h2>Help to build it</h2>
+<p>WiFighter is made with the Godot engine. New fighters, stages, sounds, code and tests on your phone are all welcome: read the <a href="https://github.com/ArRashid/wifighter/blob/main/CONTRIBUTING.md">contributor guide</a> or <a href="https://github.com/ArRashid/wifighter/issues">report a problem</a>. From the same maker: <a href="https://arrashid.github.io/nearfire/">Nearfire</a>, an offline shooter for up to eight friends.</p>
+</main>
+<footer><div class="wrap">WiFighter is free software under the <a href="https://github.com/ArRashid/wifighter/blob/main/LICENSE">GPL 3.0</a>. The authors of models, pictures and sounds are named in the <a href="https://github.com/ArRashid/wifighter/blob/main/assets/CREDITS.md">credits</a>. A parody made for fun, not connected to or approved by any person, party, film or TV channel.</div></footer>
+</body>
+</html>

@@ -1,0 +1,270 @@
+extends FightCase
+## The voices: every fighter with his own voice, no line cut, late or over another one.
+
+const FRAME: float = 1.0 / 60.0
+
+var voices: Voices
+## Everything that was heard: {moment, clip, who, from, to, cut}
+var heard: Array[Dictionary] = []
+
+
+func _open(first: StringName = Fighters.MODI, second: StringName = Fighters.GANDHI, seed_: int = 1) -> void:
+	voices = Voices.new()
+	tree.root.add_child(voices)
+	voices.set_process(false) # The test moves the time.
+	voices._random.seed = seed_
+	voices.reset()
+	heard.clear()
+	voices.started.connect(func(moment: StringName, clip: StringName, who: int, seconds: float) -> void:
+		heard.append({moment = moment, clip = clip, who = who, from = voices._now, to = voices._now + seconds, cut = false}))
+	voices.stopped.connect(func(clip: StringName, who: int) -> void:
+		for i: int in range(heard.size() - 1, -1, -1):
+			if heard[i].clip == clip and heard[i].who == who:
+				heard[i].cut = true
+				heard[i].to = voices._now
+				return)
+	start(first, second)
+
+
+func _close() -> void:
+	voices.queue_free()
+	voices = null
+	await tree.process_frame
+
+
+func after_each() -> void:
+	if voices != null:
+		await _close()
+
+
+func _wait(seconds: float) -> void:
+	for i: int in ceili(seconds / FRAME):
+		voices._process(FRAME)
+
+
+func _send(event: Array, wait: float = 0.0) -> void:
+	voices.on_event(sim, event)
+	_wait(wait)
+
+
+func _lines() -> Array[Dictionary]:
+	return heard.filter(func(sound: Dictionary) -> bool: return sound.clip in Voices.TEXTS)
+
+
+func _grunts() -> Array[Dictionary]:
+	return heard.filter(func(sound: Dictionary) -> bool: return sound.clip not in Voices.TEXTS)
+
+
+func _length(clip: StringName) -> float:
+	return Voices.stream_of(clip).get_length()
+
+
+func test_every_clip_exists_and_is_used() -> void:
+	for clip: StringName in Voices.all_clips():
+		check(_length(clip) > 0.15 and _length(clip) < 4.2, "%s takes %.1f s" % [clip, _length(clip)])
+	for clip: StringName in Voices.TEXTS:
+		check(absf(_length(clip) - Voices.SECONDS.get(clip, 0.0)) < 0.02, "SECONDS of %s is not %.2f" % [clip, _length(clip)])
+	var used: Array = []
+	for moment: StringName in Voices.MOMENTS:
+		for who: String in ["modi", "gandhi", "studio"]:
+			used.append_array(Voices.MOMENTS[moment].get(who, []))
+	for clip: StringName in Voices.TEXTS:
+		check(clip in used, "%s has a moment" % clip)
+	for clip: StringName in used:
+		check(clip in Voices.TEXTS, "%s has a text" % clip)
+
+
+## Nobody speaks with the voice of another man, and every clip is shorter than its moment.
+func test_own_voice_and_enough_time() -> void:
+	for moment: StringName in Voices.MOMENTS:
+		var rule: Dictionary = Voices.MOMENTS[moment]
+		for who: String in ["modi", "gandhi", "studio"]:
+			for clip: StringName in rule.get(who, []):
+				var folder: String = "common" if who == "studio" else who
+				check(clip.begins_with(folder + "/"), "%s speaks as %s" % [who, clip])
+				check((rule.get("after", 0.0) as float) + _length(clip) <= rule["room"], "%s is too long for %s" % [clip, moment])
+		if rule.has("studio"):
+			equal(rule["rank"], Voices.Rank.MAIN, "studio only in the pauses: %s" % moment)
+	for title: StringName in [&"Mic Drop", &"Jhappi Grab", &"56-inch Chest", &"Salt Wave", &"Lathi Sweep"]:
+		var found: bool = false
+		for id: StringName in Fighters.ALL:
+			for move: Move in Fighters.get_def(id).moves.values():
+				found = found or move.title == title
+		check(found, "a move is called %s" % title)
+
+
+## No event may break anything, whatever order they come in.
+func test_every_event_is_understood() -> void:
+	for pair: Array in [[Fighters.MODI, Fighters.GANDHI], [Fighters.GANDHI, Fighters.GANDHI]]:
+		_open(pair[0], pair[1])
+		for who: int in 2:
+			for event: Array in [
+				[FightSim.Event.ROUND, 0, 1 + who], [FightSim.Event.FIGHT, 0], [FightSim.Event.SWING, who, Move.Id.SPECIAL],
+				[FightSim.Event.HIT, who, 1 - who, 80, 4, 1], [FightSim.Event.BLOCK, who, 1 - who], [FightSim.Event.ARMOR, who],
+				[FightSim.Event.COUNTER, who, 1 - who, 90], [FightSim.Event.REFLECT, who], [FightSim.Event.GRAB, who, Move.Id.GRAB],
+				[FightSim.Event.THROW, who, Move.Id.GRAB, 120], [FightSim.Event.ESCAPE, who], [FightSim.Event.SHOT, who, 1],
+				[FightSim.Event.SHOTS_MEET, 0, 0], [FightSim.Event.SUPER, who], [FightSim.Event.POWER, who], [FightSim.Event.LAND, who],
+				[FightSim.Event.KNOCK_OUT, who], [FightSim.Event.FINISH_HIM, who], [FightSim.Event.FINISHER, who],
+				[FightSim.Event.ROUND_WON, who], [FightSim.Event.TIME_UP, 0], [FightSim.Event.MATCH_WON, 2 if who == 0 else 1],
+			]:
+				_send(event, 0.3)
+		await _close()
+
+
+func test_big_moments_always_speak() -> void:
+	for seed_: int in 6:
+		_open(Fighters.ALL[seed_ % 2], Fighters.ALL[1 - seed_ % 2], seed_)
+		for event: Array in [[FightSim.Event.ROUND, 0, 1], [FightSim.Event.SUPER, 0], [FightSim.Event.SUPER, 1],
+				[FightSim.Event.FINISH_HIM, 0], [FightSim.Event.FINISHER, 0]]:
+			heard.clear()
+			_send(event, 6.0)
+			equal(_lines().size(), 1, "%s speaks" % FightSim.Event.keys()[event[0]])
+		heard.clear()
+		_send([FightSim.Event.MATCH_WON, 1], 14.0)
+		equal(_lines().map(func(l: Dictionary) -> int: return l.who), [1, 0], "winner, then loser")
+		await _close()
+
+
+func test_a_line_waits_or_replaces_a_smaller_one() -> void:
+	_open()
+	voices._speak(&"modi/fakir_aadmi", 0, Voices.Rank.LINE, &"low_health", 1.0)
+	_send([FightSim.Event.SUPER, 1], 3.0)
+	check(_lines()[0].cut, "the Super cannot wait for a remark")
+	equal(_lines()[-1].moment, &"super", "the Super is heard")
+	check(_lines()[1].from >= _lines()[0].from + 0.09, "after a short fade")
+	heard.clear()
+	voices._speak(&"common/jo_dar_gaya", Voices.CROWD, Voices.Rank.MAIN, &"finish_him", 1.0)
+	_send([FightSim.Event.FINISHER, 0], 6.0)
+	check(not _lines()[0].cut, "the finisher waits")
+	check(_lines()[1].from >= _lines()[0].to + Voices.GAP - FRAME, "with a pause between")
+	heard.clear()
+	voices._speak(&"gandhi/chemical_locha", 1, Voices.Rank.MAIN, &"win", 1.0)
+	_send([FightSim.Event.TIME_UP, 0], 6.0)
+	equal(_lines().size(), 1, "a line that comes too late is not said")
+
+
+func test_low_health_once_a_round_and_not_in_a_fist_fight() -> void:
+	_open()
+	sim.fighters[1].health = 200
+	var warnings: Callable = func() -> int: return _lines().filter(func(l: Dictionary) -> bool: return l.moment == &"low_health").size()
+	for i: int in 3:
+		_send([FightSim.Event.HIT, 0, 1, 30, 1, 0], 1.0)
+	equal(warnings.call(), 0, "not while they stand close")
+	place(-1500, 1500)
+	_wait(2.0)
+	equal(warnings.call(), 1, "with room between them")
+	_send([FightSim.Event.HIT, 0, 1, 30, 1, 0], 6.0)
+	equal(warnings.call(), 1, "once a round")
+	_send([FightSim.Event.ROUND, 0, 2], 7.0)
+	_send([FightSim.Event.HIT, 0, 1, 30, 1, 0], 2.0)
+	equal(warnings.call(), 2, "again in the next round")
+
+
+func test_grunts_match_the_blow() -> void:
+	_open()
+	var kinds: Dictionary = {}
+	for i: int in 60:
+		for rank: int in [1, 4]:
+			heard.clear()
+			_send([FightSim.Event.HIT, 0, 1, 30, rank, 0], 3.0)
+			for grunt: Dictionary in _grunts():
+				kinds[rank] = (kinds.get(rank, []) as Array) + [grunt.moment]
+				equal(grunt.who, 1, "the one who is hit")
+	check(kinds.has(1) and (kinds[1] as Array).all(func(k: StringName) -> bool: return k == &"pain_light"), "light blows")
+	check(kinds.has(4) and (kinds[4] as Array).all(func(k: StringName) -> bool: return k == &"pain_heavy"), "heavy blows")
+	heard.clear()
+	_send([FightSim.Event.KNOCK_OUT, 1], 0.2)
+	equal(_grunts()[0].moment, &"fall", "the last cry")
+
+
+## Whole matches of the computer, with every rule that makes voices sound natural.
+func test_whole_matches_sound_natural() -> void:
+	var talk: float = 0.0
+	var time: float = 0.0
+	var cut: int = 0
+	var all: int = 0
+	for k: int in 6:
+		_open(Fighters.ALL[k % 2], Fighters.ALL[(k / 2 + k) % 2], k + 1)
+		sim = FightSim.new(sim.defs[0].id, sim.defs[1].id)
+		var players: Array[Computer] = [Computer.new(k % 3, 0, k * 2 + 1), Computer.new(k % 3, 1, k * 2 + 2)]
+		var bell: Array[float] = []
+		var fights: Array[Vector2] = []
+		for event: Array in sim.events:
+			_send(event)
+		while sim.phase != FightSim.Phase.MATCH_END and sim.tick < 40000:
+			sim.step(players[0].input(sim), players[1].input(sim))
+			for event: Array in sim.events:
+				_send(event)
+				if event[0] == FightSim.Event.FIGHT:
+					bell.append(voices._now)
+			if sim.phase == FightSim.Phase.FIGHT:
+				if fights.is_empty() or fights[-1].y < voices._now - 0.1:
+					fights.append(Vector2(voices._now, voices._now))
+				fights[-1].y = voices._now
+			_wait(FRAME)
+			time += FRAME
+			talk += FRAME if voices.is_speaking() else 0.0
+		_wait(12.0)
+		var last: Dictionary = {}
+		for line: Dictionary in _lines():
+			all += 1
+			cut += 1 if line.cut else 0
+			check(last.is_empty() or line.from >= last.to, "%s over %s" % [line.clip, last.get("clip", "")])
+			check(line.clip != last.get("clip", &""), "twice in a row: " + line.clip)
+			var own: String = "common" if line.who == Voices.CROWD else String(sim.defs[line.who].id)
+			check(line.clip.begins_with(own + "/"), "%s says %s" % [own, line.clip])
+			var fighting: bool = fights.any(func(f: Vector2) -> bool: return line.from > f.x and line.from < f.y)
+			if fighting:
+				check(line.who != Voices.CROWD, "the studio in the fight: " + line.clip)
+				check(line.to - line.from < 1.95, "too long for a fight: " + line.clip)
+			if line.moment == &"intro":
+				check(bell.any(func(b: float) -> bool: return line.to <= b and line.to > b - 1.7), "over before the bell: " + line.clip)
+			last = line
+		check(_lines().size() >= 8, "only %d lines" % _lines().size())
+		await _close()
+		if failures.size() > 5:
+			return
+	check(talk / time < 0.4, "words %d %% of the time" % int(100.0 * talk / time))
+	check(cut * 50 <= all, "%d of %d lines faded" % [cut, all])
+	print("     %d lines in %d matches, %d faded, words %d %% of the time" % [all, 6, cut, int(100.0 * talk / time)])
+
+
+func test_volume_mute_and_soft_duck() -> void:
+	_open()
+	var before: float = SoundSettings.volume(SoundSettings.VOICE)
+	SoundSettings.set_volume(SoundSettings.VOICE, 0.0)
+	var index: int = AudioServer.get_bus_index(SoundSettings.VOICE)
+	check(AudioServer.is_bus_mute(index), "muted")
+	SoundSettings.set_volume(SoundSettings.VOICE, 0.5)
+	check(not AudioServer.is_bus_mute(index), "audible again")
+	SoundSettings.set_volume(SoundSettings.VOICE, before)
+	SoundSettings.bus(SoundSettings.FIGHT)
+	_wait(2.0)
+	var fight: int = AudioServer.get_bus_index(SoundSettings.FIGHT)
+	var loud: float = AudioServer.get_bus_volume_db(fight)
+	var last: float = loud
+	var lowest: float = loud
+	voices.on_event(sim, [FightSim.Event.SUPER, 0])
+	for i: int in 300:
+		voices._process(FRAME)
+		var now: float = AudioServer.get_bus_volume_db(fight)
+		check(absf(now - last) < 1.1, "no jump of the volume")
+		lowest = minf(lowest, now)
+		last = now
+	check(lowest < loud - 4.0, "fight is quieter under a line")
+	check(is_equal_approx(last, loud), "and loud again")
+
+
+func test_music_has_no_gap() -> void:
+	_open()
+	_send([FightSim.Event.ROUND, 0, 1])
+	check((voices._music.stream as AudioStreamOggVorbis).loop, "loops")
+	check(voices._music.playing, "plays")
+
+
+func test_a_slow_first_picture_loses_no_line() -> void:
+	_open()
+	voices.on_event(sim, [FightSim.Event.ROUND, 0, 1])
+	voices._process(1.5)
+	_wait(1.0)
+	equal(_lines().size(), 1, "the intro is said")
