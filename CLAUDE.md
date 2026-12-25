@@ -11,6 +11,7 @@ Godot 4.8, typed GDScript, mobile renderer. Funny looks, fair rules: comedy neve
 | `view/` | 3D picture of the state: fighters (`fighter_model.gd`, clips, props, `fighter_face.gd` expressions, `fighter_shape.gd` cloth, `fighter_paint.gd` second colour), Dandi crowd (`crowd_view.gd`), news studio (`studio*.gd`), shots, camera. `puppet.gd` is only the fallback |
 | `match/` | Fight scene, keyboard and gamepad, practice opponent, computer opponent (`computer.gd`, difficulty in `SKILLS`), sounds and meme voices (`voices.gd`, `sound_settings.gd`) |
 | `network/`, `qr/` | Friend battle: discovery, connection (`friend_link.gd`), rollback (`net_match.gd`), version check; QR code. Adapted from Nearfire |
+| `update/` | Updates from GitHub, only in the preset "GitHub" (feature `updater`) |
 | `ui/` | Look of everything (`ui_theme.gd`, `game_button.gd`, `dialog.gd`), menu pages (`menu_*.gd`) over a living studio (`menu_stage.gd`), VS card, screen wipe, friend battle screens (`friend_*.gd`), bars and ticker (`hud.gd`), touch buttons, pause, result, settings, move list, practice tools |
 | `assets/` | Characters and moves, studio (build scripts in `studio/build/`), fonts, sounds, `CREDITS.md`. `audio/memes/` is private and ignored by git |
 | `website/`, `fastlane/`, `.github/`, `docs/` | Page, store texts and pictures, checks and releases, guides |
@@ -61,6 +62,7 @@ Keys: player 1 WASD, J punch, K kick, L special, I grab, O super. Player 2 arrow
 - Never change scenes directly from a button: use `ScreenWipe.to()` or `VersusCard.open()`. Only a friend rematch reloads at once.
 - Never let a fighter speak with another person's voice; film and TV lines belong to the studio and only play in pauses.
 - Never put recordings of real people, films or TV into git or the preset "GitHub"; without them `Voices.stream_of()` gives silence with a subtitle.
+- Never rename the APK or tag of a release: `ReleaseInfo` accepts only `v1.2.3` with `WiFighter-1.2.3.apk`.
 - Never let `view/` or `ui/` change the fight. Exception: practice tools.
 - Never trust exit code 0 from Godot alone: `ERROR:` in the output is a failure.
 

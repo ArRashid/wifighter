@@ -91,6 +91,12 @@ func open_dialog(next: Dialog) -> void:
 	add_child(dialog)
 
 
+func open_update() -> void:
+	if dialog != null:
+		dialog.close()
+	open_dialog(UpdatePanel.new(Updater.shared(get_tree())))
+
+
 func open_friends() -> void:
 	ScreenWipe.to(FriendScreen.SCENE)
 

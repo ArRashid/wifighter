@@ -4,6 +4,8 @@ extends MenuPage
 
 var _hint: Label
 var _entries: Array[GameButton] = []
+## Only there when GitHub has a newer version.
+var _update: GameButton
 var _quit_asked: float = -9.0
 
 
@@ -29,8 +31,12 @@ func _ready() -> void:
 	corner.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	corner.grow_horizontal = GROW_DIRECTION_BEGIN
 	add_child(corner)
+	_update = UiTheme.button("", menu.open_update, true)
+	_update.custom_minimum_size = Vector2(210, 54)
+	_update.font_size = 28
+	corner.add_child(_update)
 	var small: Array[Array] = [["Moves", func() -> void: menu.open_dialog(MovesPanel.new(MatchSetup.fighters[0]))],
-			["Settings", func() -> void: menu.open_dialog(SettingsPanel.new())]]
+			["Settings", func() -> void: menu.open_dialog(SettingsPanel.new(menu.open_update))]]
 	if not OS.has_feature("mobile"):
 		small.append(["Quit", get_tree().quit])
 	for entry: Array in small:
@@ -41,6 +47,16 @@ func _ready() -> void:
 	UiTheme.enter([logo] + _entries, Vector2(-340, 0), 0.05)
 	UiTheme.enter(corner.get_children(), Vector2(0, -90), 0.25)
 	focus_first()
+	var updater: Updater = Updater.shared(get_tree())
+	updater.changed.connect(_show_update.bind(updater))
+	updater.check_if_due.call_deferred()
+	_show_update(updater)
+
+
+func _show_update(updater: Updater) -> void:
+	_update.visible = updater.state in [Updater.State.AVAILABLE, Updater.State.DOWNLOADING, Updater.State.TESTING, Updater.State.READY]
+	if _update.visible:
+		_update.text = "Update to %s" % updater.release.version
 
 
 func _add(to: Container, words: String, hint: String, action: Callable, main: bool = false) -> void:

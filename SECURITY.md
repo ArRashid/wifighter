@@ -6,5 +6,5 @@
 |---|---|
 | Where to report | [Report a vulnerability](https://github.com/ArRashid/wifighter/security/advisories/new) on GitHub |
 | Supported version | The newest release |
-| Most interesting | Packets that crash or control the friend's phone, QR codes, names from other devices |
+| Most interesting | Packets that crash or control the friend's phone, QR codes, names from other devices, the updater |
 | Known and accepted | Each phone sends its own button presses, so a changed app could play by itself |

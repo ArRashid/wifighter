@@ -1,6 +1,6 @@
 # 🔧 Publish a WiFighter version
 
-> A tag builds the signed app on GitHub and puts it on the release page.
+> A tag builds the signed app on GitHub and puts it on the release page. Every installed public version offers it within a day.
 
 ```mermaid
 flowchart LR
@@ -48,5 +48,6 @@ flowchart LR
 | Problem | Reason |
 |---|---|
 | Android: "App not installed" | An app with the same ID but another key is installed: remove it first |
+| The game finds no update | The tag must be `v1.2.3`, the file `WiFighter-1.2.3.apk`, and the release no draft or pre-release |
 | Key or password missing | The two secrets are not set |
 | "Recordings are in the app" | A clip is outside `assets/audio/memes/`, or the wrong preset was used |

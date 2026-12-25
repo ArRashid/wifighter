@@ -10,9 +10,9 @@
 
 ## ⚡ Get it
 
-| Source | Needs |
-|---|---|
-| [GitHub releases](https://github.com/ArRashid/wifighter/releases/latest) | Android 7 or newer, 64 bit |
+| Source | Updates | Needs |
+|---|---|---|
+| [GitHub releases](https://github.com/ArRashid/wifighter/releases/latest) | The game tells you and installs after you agree | Android 7 or newer, 64 bit |
 
 ⚠️ New and hardly tried on real phones yet. Please [tell us](https://github.com/ArRashid/wifighter/issues) how it runs on yours.
 

@@ -10,6 +10,9 @@ const SIZE_NAMES: Array[String] = ["Small", "Normal", "Large"]
 static var vibration: bool = true
 static var shaking: bool = true
 static var button_size: int = 1
+static var look_for_updates: bool = true
+## Seconds since 1970; asks GitHub once a day.
+static var last_update_check: int = 0
 ## Tests must not change what the player saved.
 static var remember: bool = true
 
@@ -26,6 +29,8 @@ static func load_once() -> void:
 	vibration = bool(file.get_value("play", "vibration", true))
 	shaking = bool(file.get_value("play", "shaking", true))
 	button_size = clampi(int(file.get_value("play", "button_size", 1)), 0, SIZES.size() - 1)
+	look_for_updates = bool(file.get_value("update", "look", true))
+	last_update_check = int(file.get_value("update", "last_check", 0))
 
 
 static func save() -> void:
@@ -35,5 +40,7 @@ static func save() -> void:
 	file.set_value("play", "vibration", vibration)
 	file.set_value("play", "shaking", shaking)
 	file.set_value("play", "button_size", button_size)
+	file.set_value("update", "look", look_for_updates)
+	file.set_value("update", "last_check", last_update_check)
 	if file.save(FILE) != OK:
 		push_warning("The settings could not be saved.")

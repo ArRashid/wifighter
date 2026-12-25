@@ -52,6 +52,10 @@ if (-not (Test-Path $apk) -or $log -match 'SCRIPT ERROR') { Write-Output $log; e
 $tools = Get-ChildItem "$sdk/build-tools" | Sort-Object { [version]($_.Name -replace '-.*') } | Select-Object -Last 1
 $signature = & "$java/bin/java" -jar "$($tools.FullName)/lib/apksigner.jar" verify --print-certs $apk 2>&1 | Out-String
 if ($LASTEXITCODE -ne 0 -or $signature -match 'Android Debug') { Write-Output $signature; exit 3 }
+$aapt = Join-Path $tools.FullName ($IsWindows ? 'aapt.exe' : 'aapt')
+if ((& $aapt dump permissions $apk 2>$null | Out-String) -notmatch 'REQUEST_INSTALL_PACKAGES') {
+    Write-Output 'The app may not install updates: the permission is missing'; exit 3
+}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($apk)
 $content = $zip.Entries.FullName

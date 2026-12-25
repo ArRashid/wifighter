@@ -6,7 +6,8 @@ const SOUNDS: Array[Array] = [
 	[SoundSettings.VOICE, "Voices"], [SoundSettings.FIGHT, "Effects"], [SoundSettings.MUSIC, "Music"]]
 
 
-func _init() -> void:
+## `check_updates` opens the update panel; without it, as in a fight, the row has no such button.
+func _init(check_updates: Callable = Callable()) -> void:
 	super("Settings", 680.0, UiTheme.BLUE)
 	PlaySettings.load_once()
 	for entry: Array in SOUNDS:
@@ -17,6 +18,14 @@ func _init() -> void:
 			func(at: int) -> void: PlaySettings.vibration = at == 1)
 	_add_choice("Camera shake", ["Off", "On"], int(PlaySettings.shaking),
 			func(at: int) -> void: PlaySettings.shaking = at == 1)
+	if Updater.is_offered():
+		var row: HBoxContainer = _add_choice("Look for updates", ["Off", "On"], int(PlaySettings.look_for_updates),
+				func(at: int) -> void: PlaySettings.look_for_updates = at == 1)
+		if check_updates.is_valid():
+			var now: GameButton = UiTheme.button("Check now", check_updates)
+			now.custom_minimum_size.y = 52
+			now.font_size = 28
+			row.add_child(now)
 	content.add_child(UiTheme.button("Done", close, true))
 
 
@@ -65,9 +74,10 @@ func _add_volume(kind: StringName, words: String) -> void:
 		UiSound.play(&"move"))
 
 
-func _add_choice(words: String, names: Array, now: int, action: Callable) -> void:
+func _add_choice(words: String, names: Array, now: int, action: Callable) -> HBoxContainer:
 	var row: HBoxContainer = _line(words)
 	add_group(row, names, now, action)
+	return row
 
 
 ## Buttons of which one is chosen.

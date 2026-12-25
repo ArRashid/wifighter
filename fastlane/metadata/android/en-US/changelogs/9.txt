@@ -1,0 +1,4 @@
+* The game tells you when a new version is out, downloads it and installs it after you agree
+* You can turn this off in Settings
+
+This version still has to be installed by hand. From the next one on, the game does it.
