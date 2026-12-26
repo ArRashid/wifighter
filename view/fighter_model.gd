@@ -8,6 +8,7 @@ extends Node3D
 ## A new fighter needs assets/characters/<id>.glb, prepared as view/fighter_import.gd tells.
 ## Without it the stand-in is shown, and without that the old Puppet.
 
+const LUNGES: Array[Move.Id] = [Move.Id.PUNCH, Move.Id.PUNCH_2, Move.Id.KICK, Move.Id.LOW_PUNCH, Move.Id.LOW_KICK, Move.Id.AIR_PUNCH, Move.Id.AIR_KICK]
 const FOLDER: String = "res://assets/characters/%s.glb"
 ## Turned a little to the camera, so that the face can be seen; blows go straight ahead.
 const YAW: float = 74.0
@@ -26,8 +27,6 @@ const LANDING_TICKS: float = 15.0
 const LANDING_DEEP: float = 5.0 / 60.0
 ## Half the depth of a stand-in's trunk in metres, for hands and feet that meet it. Real bodies are measured.
 const SLIM: float = 0.12
-## The Jhappi runs with 95 mm a tick, see tools/blender/moves/clips.py.
-const RUN_SPEED: float = 95.0
 ## AIR: as high as the clip says. FEET: the lower sole stands. HANG: only never below the floor.
 ## BODY: the same for back, head and hands. SEAT: sits on it.
 enum Floor { AIR, FEET, HANG, BODY, SEAT }
@@ -201,6 +200,14 @@ func _choose(sim: FightSim, i: int) -> void:
 	_want_yaw = YAW
 	_want_kick = 0.0
 	_want_part = 1.0
+	_choose_act(sim, i, fighter, idle, time, phase_time)
+	if FighterLooks.FLOORS.has(_want.name):
+		var span: Array = FighterLooks.FLOORS[_want.name]
+		if _want_time * FighterClips.RATE >= span[0] and _want_time * FighterClips.RATE <= span[1]:
+			_want_floor = span[2]
+
+
+func _choose_act(sim: FightSim, i: int, fighter: FighterState, idle: StringName, time: float, phase_time: float) -> void:
 	match fighter.act:
 		FighterState.Act.IDLE:
 			if sim.phase == FightSim.Phase.INTRO and sim.round_number == 1:
@@ -282,21 +289,32 @@ func _choose(sim: FightSim, i: int) -> void:
 			_want_floor = Floor.HANG
 		FighterState.Act.DIZZY:
 			_want_look = 0.0
-			if sim.phase == FightSim.Phase.FINISHER:
-				_wish(&"sorry" if sim.phase_tick > 90 else &"dizzy", phase_time, 12.0)
+			var ends: Dictionary = FighterLooks.of(sim.defs[1 - i].id)
+			if sim.phase == FightSim.Phase.FINISH or (sim.phase == FightSim.Phase.FINISHER and sim.phase_tick <= ends["loser_tick"]):
+				_wish(&"dizzy", phase_time if sim.phase == FightSim.Phase.FINISHER else time, 12.0)
+			elif ends["loser"] == &"fall":
+				_topple(sim.phase_tick - ends["loser_tick"] if sim.phase == FightSim.Phase.FINISHER else 999.0 + sim.phase_tick)
 			else:
-				_wish(&"dizzy" if sim.phase == FightSim.Phase.FINISH else &"sorry", time, 10.0)
+				_wish(ends["loser"], phase_time if sim.phase == FightSim.Phase.FINISHER else time, 12.0)
 		FighterState.Act.WIN:
 			_want_look = 0.0
 			_want_yaw = 50.0
 			if sim.phase == FightSim.Phase.FINISHER:
-				_wish(&"talk" if id == Fighters.MODI else &"pray", phase_time, 10.0)
-				if _want.name == &"pray":
-					_want_floor = Floor.SEAT
+				_wish(FighterLooks.of(id)["finisher"], phase_time, 10.0)
 			else:
 				_wish(StringName("win_" + id), time, 10.0)
 		_:
 			_wish(idle, time)
+
+
+## Nobody touched him: he simply tips over, slower than after a blow.
+func _topple(ticks: float) -> void:
+	const SLOW: float = 0.6
+	_wish(&"fall", ticks * SLOW / FighterClips.RATE, 14.0)
+	_want_floor = Floor.BODY
+	_want_yaw = YAW_MOVE
+	if _want_time > _want.length:
+		_lie_down(_want_time / SLOW - _want.length / SLOW)
 
 
 ## The end of a fall, then a quiet breath.
@@ -333,16 +351,18 @@ func _choose_move(sim: FightSim, i: int, idle: StringName) -> void:
 	_want_look = 0.6
 	if fighter.y > 0:
 		_want_floor = Floor.AIR
-	if fighter.move == Move.Id.SPECIAL_DOWN and id == Fighters.GANDHI:
+	var name: StringName = clip_of(id, fighter.move)
+	if move.counter_to > 0:
+		# It has no blow, it only turns until somebody walks into it.
 		if tick <= move.startup:
-			_wish(&"charkha", tick / FighterClips.RATE, 5.0)
+			_wish(name, tick / FighterClips.RATE, 5.0)
 		else:
 			_wish(idle, (tick - move.startup) / FighterClips.RATE, 8.0)
 		return
 	if fighter.move == Move.Id.SUPER:
 		# The world stands still at the start of a Super; its wind-up fills that time.
 		var stop: float = FightSim.SUPER_STOP
-		tick += stop - sim.freeze if fighter.tick <= 1 else stop
+		tick = FighterLooks.super_tick(sim, i)
 		first_hit += stop
 		last_hit += stop
 		last += stop
@@ -360,8 +380,12 @@ func _choose_move(sim: FightSim, i: int, idle: StringName) -> void:
 		var begin: float = FightSim.SUPER_STOP + FightSim.LANDING_LOCK
 		_want_time = FighterClips.attack_time(_want, tick - begin, first_hit - begin, last_hit - begin, last - begin)
 		return
+	if fighter.contact != 0 and tick >= first_hit and FighterLooks.STOPPED.has(name):
+		_wish(FighterLooks.STOPPED[name], 0.0, 5.0)
+		_want_time = _want.length * clampf((tick - first_hit) / (last - first_hit), 0.0, 1.0)
+		return
 	# What is left of the pose before runs out well before the hit: longer in a slow move, so that no hand jumps.
-	_wish(clip_of(id, fighter.move), 0.0, clampf((move.startup + 1) * 0.6, 4.0, 8.0))
+	_wish(name, 0.0, clampf((move.startup + 1) * 0.6, 4.0, 8.0))
 	var ramp: float = 0.0
 	var before: float = 0.0
 	if fighter.with_power == 1:
@@ -383,11 +407,7 @@ static func clip_of(fighter: StringName, move: int) -> StringName:
 		Move.Id.AIR_PUNCH: return &"air_punch"
 		Move.Id.AIR_KICK: return &"air_kick"
 		Move.Id.GRAB: return &"grab"
-		Move.Id.SPECIAL: return &"mic_drop" if fighter == Fighters.MODI else &"salt"
-		Move.Id.SPECIAL_FORWARD: return &"jhappi" if fighter == Fighters.MODI else &"lathi"
-		Move.Id.SPECIAL_DOWN: return &"chest" if fighter == Fighters.MODI else &"charkha"
-		Move.Id.SUPER: return &"landing_down" if fighter == Fighters.MODI else &"dandi"
-	return &"idle"
+	return FighterLooks.of(fighter)["moves"].get(move, &"idle")
 
 
 func _choose_hit(sim: FightSim, i: int) -> void:
@@ -572,7 +592,8 @@ func _land(sim: FightSim, fighter: FighterState, delta: float) -> void:
 	_hips_pose = _hips_shown
 	if _landed >= LANDING_TICKS:
 		return
-	if sim.freeze == 0:
+	# The wind-up of a Super goes on while the world stands still, so the landing before it ends as well.
+	if sim.freeze == 0 or (fighter.act == FighterState.Act.MOVE and fighter.move == Move.Id.SUPER and fighter.tick <= 1):
 		_landed += delta * FighterClips.RATE
 	var part: float = sin(PI * pow(clampf(_landed / LANDING_TICKS, 0.0, 1.0), 0.62))
 	if fighter.act == FighterState.Act.MOVE:
@@ -642,7 +663,7 @@ func _place(sim: FightSim, i: int, clock: float, delta: float) -> void:
 	var shaking: float = 0.0
 	if sim.freeze > 0 and fighter.act in [FighterState.Act.HIT, FighterState.Act.FALL, FighterState.Act.BLOCK]:
 		shaking = 0.022 * minf(1.0, sim.freeze / 8.0)
-	position = Vector3(fighter.x / 1000.0 + sin(clock * 90.0) * shaking, fighter.y / 1000.0, 0.0)
+	position = Vector3((fighter.x + _lunge(sim, i)) / 1000.0 + sin(clock * 90.0) * shaking, fighter.y / 1000.0, 0.0)
 	var wanted: float = _want_yaw * fighter.face
 	_yaw = lerpf(_yaw, wanted, 1.0 - exp(-13.0 * delta)) if _started else wanted
 	rotation_degrees.y = _yaw
@@ -817,12 +838,12 @@ func _swing_elbow(arm: PackedInt32Array, axis: Vector3, angle: float) -> void:
 
 ## A held run is faster than its clip: longer steps instead of sliding feet.
 func _lengthen_steps(sim: FightSim, i: int) -> void:
-	if clip.name != &"jhappi":
-		return
 	var fighter: FighterState = sim.fighters[i]
+	if not FighterLooks.RUNS.has(clip.name) or fighter.contact != 0:
+		return
 	var move: Move = sim.def_move(i)
 	var part: float = clampf((fighter.tick - FightSim.POWER_TICK + 1) / 5.0, 0.0, 1.0) * clampf((move.startup + move.active + 5 - fighter.tick) / 5.0, 0.0, 1.0)
-	var longer: float = move.rush / RUN_SPEED - 1.0
+	var longer: float = move.rush / FighterLooks.RUNS[clip.name] - 1.0
 	if longer <= 0.01 or part <= 0.0:
 		return
 	for side: StringName in SIDES:
@@ -860,7 +881,7 @@ func _tip_room(sim: FightSim, i: int, other: FighterModel) -> float:
 	var neck: Vector3 = into * other.skeleton.get_bone_global_pose(other._neck if other._neck >= 0 else other._chest).origin
 	var head: Vector3 = into * (other.skeleton.get_bone_global_pose(other._head) * Vector3(0, 0.12, 0)) if other._head >= 0 else neck
 	var way: float = 0.0
-	while way < FighterProps.STICK:
+	while way < props.length:
 		var spot: Vector3 = props.along(way)
 		if spot.distance_to(Geometry3D.get_closest_point_to_segment(spot, hips, neck)) < other._girth * 0.85 \
 				or spot.distance_to(Geometry3D.get_closest_point_to_segment(spot, neck, head)) < 0.09:
@@ -871,7 +892,24 @@ func _tip_room(sim: FightSim, i: int, other: FighterModel) -> float:
 
 ## The left fist (the right one of a mirrored fighter) closes around the stick where it is now, as far as the
 ## clip wants that. Bodies differ from the one the clips were made on, so it has to be brought there.
+## With the same arms as everybody some reach further in the rules: that much they throw themselves behind a
+## blow, in millimetres. The rules know nothing of it.
+func _lunge(sim: FightSim, i: int) -> float:
+	var fighter: FighterState = sim.fighters[i]
+	var far: float = FighterLooks.of(id).get("lunge", 0.0)
+	if far == 0.0 or fighter.act != FighterState.Act.MOVE or fighter.move not in LUNGES:
+		return 0.0
+	var move: Move = sim.def_move(i)
+	var part: float = smoothstep(0.0, 1.0, float(fighter.tick) / (move.startup + 1))
+	return far * fighter.face * part * (1.0 - smoothstep(0.0, 1.0, float(fighter.tick - move.startup - move.active) / move.recovery))
+
+
 func _second_hand() -> void:
+	if props.pull > 0.01:
+		# The hand that holds something which stands in the room.
+		var puller: PackedInt32Array = _arm[props.first_side()]
+		var palm: Transform3D = skeleton.get_bone_global_pose(puller[2])
+		_reach(puller, palm.origin.lerp(props.pull_at + palm.origin - (palm * props.grip_of(props.first_side())).origin, props.pull))
 	var share: float = props.second_share()
 	if share <= 0.01:
 		return

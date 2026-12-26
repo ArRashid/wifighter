@@ -38,6 +38,15 @@ flowchart LR
 | 4 | `pwsh tools/build_release.ps1`, then try the app on a phone | `Built .../WiFighter-<version>.apk` |
 | 5 | Commit, `git tag v<version>`, `git push origin main v<version>` | The workflow "Release" starts |
 
+## 📦 F-Droid
+
+| What | Where |
+|---|---|
+| Our repo for players | https://arrashid.gitlab.io/fdroid/repo |
+| Its source and how it works | https://gitlab.com/ArRashid/fdroid |
+| New versions | Taken from the GitHub release once a day; at once: `glab ci run -R ArRashid/fdroid -b main` |
+| Main catalogue of F-Droid | Asks for 6 months of public development (from 2026-12-25) or proof of users, and a preset without the updater |
+
 ## 🧪 Check and undo
 
 | Task | Command |

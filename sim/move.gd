@@ -9,7 +9,7 @@ enum Id {
 }
 ## MID: any block. LOW: only a crouching block. HIGH: only a standing block. THROW: no block.
 enum Level { MID, LOW, HIGH, THROW }
-enum Shot { NONE, WAVE, SALT, CROWD }
+enum Shot { NONE, WAVE, SALT, CROWD, POTATO, GOLD, COUGH, BOLT }
 
 var title: String = ""
 var level: Level = Level.MID

@@ -48,7 +48,7 @@ func _match(k: int) -> Dictionary:
 				rows[i].end = voices._now - start
 				return)
 	var ids: Array[StringName] = Fighters.ALL
-	var sim: FightSim = FightSim.new(ids[k % 2], ids[1 - k % 2])
+	var sim: FightSim = FightSim.new(ids[k % 4], ids[(k + 1 + k / 4) % 4])
 	var level: int = k % 3
 	var players: Array[Computer] = [Computer.new(level, 0, k * 2 + 1), Computer.new(level, 1, k * 2 + 2)]
 	var events: Array = []

@@ -62,6 +62,8 @@ var _wants_air_hit: bool = false
 var _careful: int = 0
 ## Style: a fighter with a counter move keeps the distance and waits, others walk in.
 var _patient: bool = false
+## His low special takes several hits and answers afterwards.
+var _sturdy: bool = false
 var _close: int = 1080
 
 
@@ -76,6 +78,7 @@ func input(sim: FightSim) -> int:
 	_look(sim)
 	var own: FighterState = sim.fighters[me]
 	_patient = sim.defs[me].moves[Move.Id.SPECIAL_DOWN].counter_to > 0
+	_sturdy = sim.defs[me].moves[Move.Id.SPECIAL_DOWN].armor_hits > 1
 	_close = sim.defs[me].moves[Move.Id.PUNCH].reach + 180
 	if sim.phase == FightSim.Phase.FINISH:
 		return _finish(sim, own)
@@ -143,8 +146,8 @@ func _notice(sim: FightSim, seen: Sight) -> void:
 		_guards = _roll("block")
 		var low: bool = seen.move.level == Move.Level.LOW
 		_guards_low = low if _roll("height") else not low
-		_hops = _guards and seen.move.shot in [Move.Shot.WAVE, Move.Shot.SALT] and _dice.randf() < 0.3
-		_counters = _patient and _guards and not _hops and _dice.randf() < 0.45
+		_hops = _guards and seen.move.shot != Move.Shot.NONE and seen.move.rank < 5 and _dice.randf() < 0.3
+		_counters = (_patient or _sturdy) and _guards and not _hops and _dice.randf() < 0.45
 	elif not attacks:
 		_threat = Move.Id.NONE
 	_last_act = seen.act

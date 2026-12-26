@@ -9,6 +9,8 @@ const FIGHT: String = "res://match/fight.tscn"
 const GREETINGS: Dictionary[StringName, Array] = {
 	Fighters.MODI: [&"modi/bhaiyon_behnon", &"modi/sab_changa"],
 	Fighters.GANDHI: [&"gandhi/satya_ki_raah", &"gandhi/daro_mat"],
+	Fighters.RAHUL: [&"rahul/namaskar", &"rahul/daro_mat"],
+	Fighters.KEJRIWAL: [&"kejriwal/gazab", &"kejriwal/karo_na_bhai"],
 }
 const MUSIC_VOLUME: float = -13.0
 

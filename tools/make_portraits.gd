@@ -1,19 +1,25 @@
 extends SceneTree
-## Photographs both fighters for the screens, without background. Run again after a change
+## Photographs all fighters for the screens, without background. Run again after a change
 ## of a character, then tools/make_portraits.py cuts and outlines them.
-## godot --path . --script tools/make_portraits.gd -- <folder>
+## godot --path . --script tools/make_portraits.gd -- <folder> [fighter...]
 
 const SHOTS: Array[Dictionary] = [
 	{name = "bust", size = Vector2i(900, 900), aim = Vector3(0.05, 1.5, 0), far = 2.3, turn = 58.0, act = FighterState.Act.IDLE},
 	{name = "full", size = Vector2i(1000, 1300), aim = Vector3(0.0, 0.92, 0), far = 4.6, turn = 48.0, act = FighterState.Act.IDLE},
 	{name = "win", size = Vector2i(1000, 1300), aim = Vector3(0.0, 1.0, 0), far = 5.0, turn = 62.0, act = FighterState.Act.WIN},
 ]
+## Win poses that look best from another side or at another moment.
+const WIN_TURN: Dictionary[StringName, float] = {&"kejriwal": 5.0}
+const WIN_TICKS: Dictionary[StringName, int] = {&"kejriwal": 170}
 
 
 func _initialize() -> void:
-	var folder: String = OS.get_cmdline_user_args()[0]
+	var wanted: PackedStringArray = OS.get_cmdline_user_args()
+	var folder: String = wanted[0]
 	await process_frame
 	for id: StringName in Fighters.ALL:
+		if wanted.size() > 1 and not wanted.has(String(id)):
+			continue
 		for shot: Dictionary in SHOTS:
 			var view: SubViewport = SubViewport.new()
 			view.size = shot["size"]
@@ -35,7 +41,9 @@ func _initialize() -> void:
 			var camera: Camera3D = Camera3D.new()
 			camera.fov = 26.0
 			view.add_child(camera)
-			var way: Vector3 = Vector3(sin(deg_to_rad(shot["turn"])), 0.03, cos(deg_to_rad(shot["turn"])))
+			var winning: bool = shot["act"] == FighterState.Act.WIN
+			var turn: float = deg_to_rad(WIN_TURN.get(id, shot["turn"]) if winning else shot["turn"])
+			var way: Vector3 = Vector3(sin(turn), 0.03, cos(turn))
 			camera.look_at_from_position(shot["aim"] + way * shot["far"], shot["aim"])
 			var sim: FightSim = FightSim.new(id, id, true)
 			sim.fighters[0].x = 0
@@ -43,8 +51,8 @@ func _initialize() -> void:
 			sim.fighters[0].act = shot["act"]
 			var model: FighterModel = FighterModel.new(id, false)
 			view.add_child(model)
-			for i: int in 100:
-				if shot["act"] == FighterState.Act.IDLE:
+			for i: int in WIN_TICKS.get(id, 100) if winning else 100:
+				if not winning:
 					sim.step(0, 0)
 				else:
 					sim.fighters[0].tick = i

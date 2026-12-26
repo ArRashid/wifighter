@@ -88,7 +88,7 @@ func _show_shots(sim: FightSim, delta: float) -> void:
 		before.erase(key)
 		if view == null:
 			var move: Move = sim.shot_move(shot)
-			view = ShotView.new(move.shot, move.shot_half / 1000.0, move.high / 1000.0, move.shot_hits)
+			view = ShotView.new(move.shot, move.shot_half / 1000.0, move.high / 1000.0, move.shot_hits, move.low / 1000.0)
 			add_child(view)
 		view.animate(shot, _clock, delta)
 		_shots[key] = view
@@ -131,6 +131,11 @@ func _move_camera(sim: FightSim, delta: float) -> void:
 		middle = lerpf(middle, sim.fighters[i].x / 1000.0, 0.0 if finisher else 0.75)
 		distance = clampf(3.6 + apart * 0.9, 4.6, 9.0) if finisher else 4.2
 		height = 1.2
+		var close: Array = FighterLooks.of(sim.defs[i].id).get("close", [])
+		if finisher and not close.is_empty() and sim.phase_tick >= close[0] and sim.phase_tick <= close[1]:
+			middle = sim.fighters[i].x / 1000.0
+			distance = 2.3
+			height = 1.62
 	var target: Vector3 = Vector3(middle, height, distance)
 	camera.position = camera.position.lerp(target, 1.0 - exp(-(9.0 if i >= 0 else 7.0) * delta))
 	_kick = move_toward(_kick, 0.0, delta * 0.7)

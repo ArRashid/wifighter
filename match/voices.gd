@@ -36,6 +36,8 @@ const FADE: float = 0.1
 ## The same line in the fight at most this often in a match.
 const MOST: int = 3
 const LOW_HEALTH: int = 250
+## The special that is a cough: a sound of the mouth, so never together with his own words.
+const CLOUD: StringName = &"Khaansi Cloud"
 
 ## What is said, for the subtitles.
 const TEXTS: Dictionary[StringName, String] = {
@@ -75,9 +77,53 @@ const TEXTS: Dictionary[StringName, String] = {
 	&"gandhi/chemical_locha": "Mere vichaar kisi na kisi bheje mein chemical locha karte rahenge!",
 	&"gandhi/kamzor_hoon": "Aise kaamon mein zara kamzor hoon main.",
 	&"gandhi/chalta_hoon": "Chalta hoon. Koi mera intezaar kar raha hai.",
+	&"rahul/namaskar": "Namaskar! Jai Hind!",
+	&"rahul/kisi_cheez_se": "Kisi cheez se daro mat!",
+	&"rahul/daro_mat": "Daro mat!",
+	&"rahul/aloo_daalo": "Aloo daalo!",
+	&"rahul/escape_velocity": "Escape velocity!",
+	&"rahul/nikal_jaayenge": "To aap nikal jaayenge!",
+	&"rahul/sona_niklega": "Us side se sona niklega!",
+	&"rahul/sorry": "Sorry, sorry!",
+	&"rahul/maar_dijiye": "Ek baar maar dijiye!",
+	&"rahul/maza_aaya": "Maza aaya!",
+	&"rahul/kya_baat": "Kya baat boli!",
+	&"rahul/darr_lagta": "Thoda sa darr lagta hai!",
+	&"rahul/sardi": "Main sardi se darta nahin hoon!",
+	&"rahul/maza_aa_gaya": "Maza aa gaya! Maza aa gaya!",
+	&"rahul/disturbance": "Aapko itni disturbance kyon ho rahi hai?",
+	&"rahul/khatam_tata": "Bye bye! Tata! Goodbye! Gaya!",
+	&"rahul/khatam_kahani": "Khatam kahaani! Goodbye! Thank you!",
+	&"rahul/aloo_sona": "Is side se aloo ghusega, us side se sona niklega!",
+	&"rahul/dukaan": "Nafrat ke bazaar mein mohabbat ki dukaan khol raha hoon!",
+	&"rahul/jalebi": "Maine apni zindagi mein sabse achhi jalebi aaj khaai hai!",
+	&"rahul/sweater": "To kya aap chahte ho main sweater pehen loon?",
+	&"rahul/sorry_sorry": "Sorry, sorry, sorry, sorry!",
+	&"kejriwal/karo_na_bhai": "To karo na, bhai!",
+	&"kejriwal/ziddi": "Ziddi bahut hai!",
+	&"kejriwal/thodi_khaansi": "Thodi si khaansi!",
+	&"kejriwal/karo_phir": "Karo phir!",
+	&"kejriwal/bijli_muft": "Bijli muft kar di!",
+	&"kejriwal/galat_kya": "Ismein main galat kya kar raha hoon?",
+	&"kejriwal/pareshaan": "Pareshaan ho gaye hum log!",
+	&"kejriwal/power_hai": "Hamari power hai!",
+	&"kejriwal/kar_na": "To kar na!",
+	&"kejriwal/gaayab": "Kejriwal gaayab ho gaya!",
+	&"kejriwal/bhaagte_kyon": "Ghabraate kyon ho? Bhaagte kyon ho?",
+	&"kejriwal/jaana_padega": "Are, jaana padega yaar!",
+	&"kejriwal/aam_log": "Hum to aam log hain!",
+	&"kejriwal/mil_jul": "Saare mil-jul ke khaate hain!",
+	&"kejriwal/shaant": "Thoda sa agar shaant ho jaayen, to achha rahega!",
+	&"kejriwal/daaru_nahin": "Daaru ka nahin, dawa ka!",
+	&"kejriwal/humne_kar_diya": "Aaj humne kar diya!",
+	&"kejriwal/gazab": "Gazab hi ho gaya! Adbhut!",
+	&"kejriwal/dilli_walon": "Dilli walon, gazab kar diya aap logon ne!",
+	&"kejriwal/dawa_daaru": "Aapke dawa-daaru ka intezaam kar diya!",
+	&"kejriwal/love_too": "I love you too!",
+	&"kejriwal/thodi_kami": "Thodi si kami chhod di!",
+	&"kejriwal/kahan_se_kahan": "Kahan se kahan aa gaye!",
 	&"common/abhi_maza": "Ab maza aayega na, bhidu!",
 	&"common/khel_khatam": "Khel khatam, beta!",
-	&"common/khatam_tata": "Bye bye! Tata! Goodbye! Gaya!",
 	&"common/aayein": "Aayein?",
 	&"common/jo_dar_gaya": "Jo dar gaya, samjho mar gaya!",
 }
@@ -120,9 +166,53 @@ const SECONDS: Dictionary[StringName, float] = {
 	&"gandhi/chemical_locha": 4.08,
 	&"gandhi/kamzor_hoon": 1.90,
 	&"gandhi/chalta_hoon": 2.47,
+	&"rahul/namaskar": 1.02,
+	&"rahul/kisi_cheez_se": 1.47,
+	&"rahul/daro_mat": 1.07,
+	&"rahul/aloo_daalo": 0.67,
+	&"rahul/escape_velocity": 1.09,
+	&"rahul/nikal_jaayenge": 0.85,
+	&"rahul/sona_niklega": 1.35,
+	&"rahul/sorry": 1.06,
+	&"rahul/maar_dijiye": 0.78,
+	&"rahul/maza_aaya": 0.41,
+	&"rahul/kya_baat": 1.10,
+	&"rahul/darr_lagta": 0.99,
+	&"rahul/sardi": 1.13,
+	&"rahul/maza_aa_gaya": 1.70,
+	&"rahul/disturbance": 1.36,
+	&"rahul/khatam_tata": 2.77,
+	&"rahul/khatam_kahani": 2.25,
+	&"rahul/aloo_sona": 2.89,
+	&"rahul/dukaan": 3.48,
+	&"rahul/jalebi": 3.46,
+	&"rahul/sweater": 1.47,
+	&"rahul/sorry_sorry": 2.94,
+	&"kejriwal/karo_na_bhai": 0.83,
+	&"kejriwal/ziddi": 0.98,
+	&"kejriwal/thodi_khaansi": 0.96,
+	&"kejriwal/karo_phir": 0.73,
+	&"kejriwal/bijli_muft": 1.05,
+	&"kejriwal/galat_kya": 1.06,
+	&"kejriwal/pareshaan": 0.97,
+	&"kejriwal/power_hai": 0.77,
+	&"kejriwal/kar_na": 0.96,
+	&"kejriwal/gaayab": 1.27,
+	&"kejriwal/bhaagte_kyon": 1.35,
+	&"kejriwal/jaana_padega": 0.98,
+	&"kejriwal/aam_log": 1.18,
+	&"kejriwal/mil_jul": 1.69,
+	&"kejriwal/shaant": 1.87,
+	&"kejriwal/daaru_nahin": 1.30,
+	&"kejriwal/humne_kar_diya": 0.83,
+	&"kejriwal/gazab": 1.60,
+	&"kejriwal/dilli_walon": 3.05,
+	&"kejriwal/dawa_daaru": 2.57,
+	&"kejriwal/love_too": 1.17,
+	&"kejriwal/thodi_kami": 1.15,
+	&"kejriwal/kahan_se_kahan": 1.90,
 	&"common/abhi_maza": 2.06,
 	&"common/khel_khatam": 2.80,
-	&"common/khatam_tata": 2.77,
 	&"common/aayein": 0.54,
 	&"common/jo_dar_gaya": 2.03,
 }
@@ -133,54 +223,87 @@ const SECONDS: Dictionary[StringName, float] = {
 const MOMENTS: Dictionary[StringName, Dictionary] = {
 	# The bell rings 1.67 s after the round appears: time for one of them, in turn.
 	&"intro": {rank = Rank.MAIN, room = 1.64,
-		modi = [&"modi/bhaiyon_behnon", &"modi/not_agree"], gandhi = [&"gandhi/daro_mat", &"gandhi/satya_ki_raah"]},
+		modi = [&"modi/bhaiyon_behnon", &"modi/not_agree"], gandhi = [&"gandhi/daro_mat", &"gandhi/satya_ki_raah"],
+		rahul = [&"rahul/namaskar", &"rahul/kisi_cheez_se"],
+		kejriwal = [&"kejriwal/karo_na_bhai", &"kejriwal/ziddi"]},
 	# Shouts that belong to one move.
 	&"Mic Drop": {rank = Rank.SHOUT, room = 1.0, chance = 0.6, pause = 8.0, modi = [&"modi/bhaiyon_behnon"]},
 	&"Jhappi Grab": {rank = Rank.SHOUT, room = 0.9, chance = 0.9, pause = 6.0, modi = [&"modi/gale_milna"]},
 	&"56-inch Chest": {rank = Rank.SHOUT, room = 0.9, chance = 0.9, pause = 6.0, modi = [&"modi/chhappan_inch"]},
 	&"Salt Wave": {rank = Rank.SHOUT, room = 1.0, chance = 0.6, pause = 8.0, gandhi = [&"gandhi/daro_mat"]},
 	&"Lathi Sweep": {rank = Rank.SHOUT, room = 1.2, chance = 0.8, pause = 6.0, gandhi = [&"gandhi/pahunch_jaunga"]},
+	&"Aloo Toss": {rank = Rank.SHOUT, room = 1.0, chance = 0.6, pause = 8.0, rahul = [&"rahul/aloo_daalo"]},
+	&"Bharat Jodo Dash": {rank = Rank.SHOUT, room = 1.2, chance = 0.8, pause = 6.0, rahul = [&"rahul/daro_mat"]},
+	&"Escape Velocity": {rank = Rank.SHOUT, room = 1.2, chance = 0.9, pause = 6.0,
+		rahul = [&"rahul/escape_velocity", &"rahul/nikal_jaayenge"]},
+	# Without these words he coughs, see CLOUD.
+	&"Khaansi Cloud": {rank = Rank.SHOUT, room = 1.1, chance = 0.35, pause = 10.0, kejriwal = [&"kejriwal/thodi_khaansi"]},
+	&"Jhaadu Sweep": {rank = Rank.SHOUT, room = 1.0, chance = 0.8, pause = 6.0, kejriwal = [&"kejriwal/karo_phir"]},
+	&"Dharna": {rank = Rank.SHOUT, room = 1.1, chance = 0.9, pause = 6.0, kejriwal = [&"kejriwal/ziddi"]},
 	# The picture stands still for 0.75 s and the blow lands after about 1.8 s.
-	&"super": {rank = Rank.SUPER, room = 1.75, modi = [&"modi/ghar_mein_ghus_ke"], gandhi = [&"gandhi/ek_din_phasoge"]},
+	&"super": {rank = Rank.SUPER, room = 1.75, modi = [&"modi/ghar_mein_ghus_ke"], gandhi = [&"gandhi/ek_din_phasoge"],
+		rahul = [&"rahul/sona_niklega", &"rahul/aloo_daalo"],
+		kejriwal = [&"kejriwal/bijli_muft"]},
 	&"hurt": {rank = Rank.SHOUT, room = 1.1, chance = 0.6, pause = 10.0,
-		modi = [&"modi/oh_my_god"], gandhi = [&"gandhi/vaar_karne_do"]},
+		modi = [&"modi/oh_my_god"], gandhi = [&"gandhi/vaar_karne_do"],
+		rahul = [&"rahul/sorry", &"rahul/maar_dijiye"],
+		kejriwal = [&"kejriwal/galat_kya", &"kejriwal/pareshaan"]},
 	&"armor": {rank = Rank.SHOUT, room = 1.3, pause = 8.0,
-		modi = [&"modi/nahin_hota_mitron"], gandhi = [&"gandhi/vaar_karne_do"]},
+		modi = [&"modi/nahin_hota_mitron"], gandhi = [&"gandhi/vaar_karne_do"],
+		rahul = [&"rahul/maar_dijiye", &"rahul/sardi"],
+		kejriwal = [&"kejriwal/power_hai", &"kejriwal/galat_kya"]},
 	&"counter": {rank = Rank.LINE, room = 1.5, pause = 5.0,
-		modi = [&"modi/nahin_hota_mitron"], gandhi = [&"gandhi/nahin_beta_sach", &"gandhi/palat_kar_nahin"]},
+		modi = [&"modi/nahin_hota_mitron"], gandhi = [&"gandhi/nahin_beta_sach", &"gandhi/palat_kar_nahin"],
+		rahul = [&"rahul/kya_baat", &"rahul/maza_aaya"],
+		kejriwal = [&"kejriwal/kar_na", &"kejriwal/karo_phir"]},
 	&"escape": {rank = Rank.LINE, room = 1.55, chance = 0.6, pause = 10.0,
-		modi = [&"modi/not_agree"], gandhi = [&"gandhi/nahin_beta_sach"]},
+		modi = [&"modi/not_agree"], gandhi = [&"gandhi/nahin_beta_sach"],
+		rahul = [&"rahul/nikal_jaayenge"],
+		kejriwal = [&"kejriwal/gaayab"]},
 	# The other one lies on the floor.
 	&"taunt": {rank = Rank.LINE, room = 1.55, chance = 0.4, pause = 14.0,
-		modi = [&"modi/not_agree", &"modi/kya_scene_hai"], gandhi = [&"gandhi/yaad_karna", &"gandhi/satya_ki_raah"]},
+		modi = [&"modi/not_agree", &"modi/kya_scene_hai"], gandhi = [&"gandhi/yaad_karna", &"gandhi/satya_ki_raah"],
+		rahul = [&"rahul/maza_aaya", &"rahul/kya_baat"],
+		kejriwal = [&"kejriwal/bhaagte_kyon", &"kejriwal/jaana_padega", &"kejriwal/kar_na"]},
 	# Once a round, as soon as the two stand apart or one is down.
-	&"low_health": {rank = Rank.LINE, room = 1.75, modi = [&"modi/fakir_aadmi"], gandhi = [&"gandhi/apni_raah"]},
+	&"low_health": {rank = Rank.LINE, room = 1.75, modi = [&"modi/fakir_aadmi"], gandhi = [&"gandhi/apni_raah"],
+		rahul = [&"rahul/darr_lagta"],
+		kejriwal = [&"kejriwal/aam_log"]},
 	# The finisher takes 4.33 s and its line may end just after it, so it can wait for the studio.
 	&"finish_him": {rank = Rank.MAIN, after = 0.1, room = 5.0, studio = [&"common/jo_dar_gaya"]},
 	&"finisher": {rank = Rank.MAIN, after = 0.2, room = 5.0,
-		modi = [&"modi/legal_tender", &"modi/na_khaunga"], gandhi = [&"gandhi/teen_goliyon", &"gandhi/palat_kar_nahin"]},
+		modi = [&"modi/legal_tender", &"modi/na_khaunga"], gandhi = [&"gandhi/teen_goliyon", &"gandhi/palat_kar_nahin"],
+		rahul = [&"rahul/khatam_tata"],
+		kejriwal = [&"kejriwal/mil_jul"]},
 	&"time_up": {rank = Rank.MAIN, after = 0.2, room = 1.5, studio = [&"common/aayein"]},
 	# 2.83 s from the end of a round to the next one.
 	&"round_won": {rank = Rank.MAIN, after = 0.8, room = 2.75,
 		modi = [&"modi/maza_nahin_aa_raha", &"modi/rona_band", &"modi/kya_scene_hai", &"modi/takleef"],
-		gandhi = [&"gandhi/yaad_karna", &"gandhi/ek_din_phasoge", &"gandhi/jis_raah"]},
+		gandhi = [&"gandhi/yaad_karna", &"gandhi/ek_din_phasoge", &"gandhi/jis_raah"],
+		rahul = [&"rahul/maza_aa_gaya", &"rahul/disturbance", &"rahul/sardi"],
+		kejriwal = [&"kejriwal/shaant", &"kejriwal/daaru_nahin", &"kejriwal/humne_kar_diya"]},
 	&"last_round": {rank = Rank.MAIN, after = 0.6, room = 2.75, studio = [&"common/abhi_maza"]},
-	&"match_over": {rank = Rank.MAIN, after = 0.3, room = 6.0, studio = [&"common/khel_khatam", &"common/khatam_tata"]},
+	&"match_over": {rank = Rank.MAIN, after = 0.3, room = 6.0, studio = [&"common/khel_khatam"]},
 	&"win": {rank = Rank.MAIN, after = 0.3, room = 9.0,
 		modi = [&"modi/sab_changa", &"modi/chhappan_seena", &"modi/desh_nahin_jhukne", &"modi/tejasvi_log"],
-		gandhi = [&"gandhi/sach_bolo", &"gandhi/chemical_locha", &"gandhi/barson_pehle", &"gandhi/madad_karne"]},
+		gandhi = [&"gandhi/sach_bolo", &"gandhi/chemical_locha", &"gandhi/barson_pehle", &"gandhi/madad_karne"],
+		rahul = [&"rahul/dukaan", &"rahul/aloo_sona", &"rahul/jalebi", &"rahul/khatam_kahani"],
+		kejriwal = [&"kejriwal/gazab", &"kejriwal/dilli_walon", &"kejriwal/dawa_daaru", &"kejriwal/love_too"]},
 	&"lose": {rank = Rank.MAIN, after = 0.8, room = 14.0,
-		modi = [&"modi/jhola_leke"], gandhi = [&"gandhi/kamzor_hoon", &"gandhi/chalta_hoon"]},
+		modi = [&"modi/jhola_leke"], gandhi = [&"gandhi/kamzor_hoon", &"gandhi/chalta_hoon"],
+		rahul = [&"rahul/sweater", &"rahul/sorry_sorry"],
+		kejriwal = [&"kejriwal/thodi_kami", &"kejriwal/kahan_se_kahan"]},
 	&"draw": {rank = Rank.MAIN, after = 0.3, room = 5.0, studio = [&"common/aayein"]},
 }
 
 ## Sounds without words: strength (a stronger one may interrupt a weaker), chance, pause, how many.
 const GRUNTS: Dictionary[StringName, Dictionary] = {
-	&"effort_light": {strength = 1, chance = 0.25, pause = 1.2, modi = 3, gandhi = 3},
-	&"effort_heavy": {strength = 2, chance = 0.5, pause = 1.0, modi = 3, gandhi = 3},
-	&"pain_light": {strength = 2, chance = 0.45, pause = 0.6, modi = 3, gandhi = 3},
-	&"pain_heavy": {strength = 3, chance = 0.8, pause = 0.5, modi = 2, gandhi = 3},
-	&"fall": {strength = 5, chance = 1.0, pause = 0.0, modi = 1, gandhi = 2},
+	&"effort_light": {strength = 1, chance = 0.25, pause = 1.2, modi = 3, gandhi = 3, rahul = 3, kejriwal = 3},
+	&"effort_heavy": {strength = 2, chance = 0.5, pause = 1.0, modi = 3, gandhi = 3, rahul = 2, kejriwal = 2},
+	&"pain_light": {strength = 2, chance = 0.45, pause = 0.6, modi = 3, gandhi = 3, rahul = 2, kejriwal = 2},
+	&"pain_heavy": {strength = 3, chance = 0.8, pause = 0.5, modi = 2, gandhi = 3, rahul = 2, kejriwal = 3},
+	&"fall": {strength = 5, chance = 1.0, pause = 0.0, modi = 1, gandhi = 2, rahul = 1, kejriwal = 2},
+	&"cough": {strength = 4, chance = 1.0, pause = 0.0, kejriwal = 3},
 }
 
 ## One mouth for all words, so two can never speak at once. Grunts have two players for each
@@ -292,6 +415,9 @@ func on_event(sim: FightSim, event: Array) -> void:
 			_ask(&"counter", who)
 		FightSim.Event.ESCAPE:
 			_ask(&"escape", who)
+		FightSim.Event.SHOT:
+			if event[2] == Move.Shot.COUGH:
+				_groan(&"cough", who)
 		FightSim.Event.SUPER:
 			_ask(&"super", who)
 		FightSim.Event.LAND:
@@ -352,7 +478,7 @@ func _swing(who: int, move: int) -> void:
 	if move == Move.Id.SUPER or move == Move.Id.GRAB:
 		return
 	if move >= Move.Id.SPECIAL:
-		if not _ask(_title(who, move), who):
+		if not _ask(_title(who, move), who) and _title(who, move) != CLOUD:
 			_groan(&"effort_heavy", who)
 	elif move in [Move.Id.KICK, Move.Id.LOW_KICK, Move.Id.AIR_KICK]:
 		_groan(&"effort_heavy", who, 0.5)
@@ -570,6 +696,6 @@ static func all_clips() -> Array[StringName]:
 	found.assign(TEXTS.keys())
 	for kind: StringName in GRUNTS:
 		for id: StringName in Fighters.ALL:
-			for i: int in GRUNTS[kind][String(id)] as int:
+			for i: int in GRUNTS[kind].get(String(id), 0) as int:
 				found.append(StringName("%s/%s_%d" % [id, kind, i + 1]))
 	return found

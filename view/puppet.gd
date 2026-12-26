@@ -56,7 +56,7 @@ func _wanted_pose(sim: FightSim, i: int, clock: float) -> Array:
 	var fighter: FighterState = sim.fighters[i]
 	if sim.phase == FightSim.Phase.FINISHER:
 		if fighter.act == FighterState.Act.WIN:
-			return Poses.TALK if id == Fighters.MODI else Poses.PRAY
+			return Poses.PRAY if id == Fighters.GANDHI else Poses.TALK
 		return Poses.SORRY if sim.phase_tick > 90 else Poses.DIZZY
 	if sim.phase >= FightSim.Phase.ROUND_END and fighter.health > 0 and fighter.act == FighterState.Act.IDLE:
 		return Poses.WIN
@@ -82,7 +82,7 @@ func _wanted_pose(sim: FightSim, i: int, clock: float) -> Array:
 		FighterState.Act.DIZZY:
 			return Poses.DIZZY if sim.phase == FightSim.Phase.FINISH else Poses.SORRY
 		FighterState.Act.WIN:
-			return Poses.WIN if id == Fighters.MODI else Poses.PRAY
+			return Poses.PRAY if id == Fighters.GANDHI else Poses.WIN
 		FighterState.Act.MOVE:
 			var move: Move = sim.def_move(i)
 			var pair: Array = Poses.of_move(id, fighter.move)
@@ -143,8 +143,11 @@ func _show_extras(sim: FightSim, i: int, clock: float) -> void:
 # --- Building ---------------------------------------------------------------
 
 func _build(second_color: bool) -> void:
+	if id not in [Fighters.MODI, Fighters.GANDHI]:
+		_build_plain(second_color)
+		return
 	var modi: bool = id == Fighters.MODI
-	var skin: Material = Toon.paint(Color("c98a5a") if modi else Color("a56a42"))
+	var skin: Material = Toon.paint(FighterLooks.of(id)["colors"][2])
 	var white: Material = Toon.paint(Color("f6f1e4"))
 	var cloth: Material = Toon.paint(Color("f3efe6") if not second_color else Color("bcd7f5"))
 	var vest: Material = Toon.paint(Color("f07d1a") if not second_color else Color("1f7a4d"))
@@ -171,6 +174,29 @@ func _build(second_color: bool) -> void:
 		Toon.add(_joints[-1], Toon.pill(0.075, 0.27), shoe, Vector3(0, -KNEE, 0.06), Vector3.ONE, Vector3(90, 0, 0))
 	_build_head(modi, skin, white)
 	_build_props(modi)
+
+
+## Everybody without a body of his own here: shirt, trousers and dark hair in the colours of FighterLooks.
+func _build_plain(second_color: bool) -> void:
+	var colors: Array = FighterLooks.of(id)["colors"]
+	var skin: Material = Toon.paint(colors[2])
+	var shirt: Material = Toon.paint(colors[1 if second_color else 0])
+	var trousers: Material = Toon.paint(Color("2b3040"))
+	var shoe: Material = Toon.paint(Color("2a2422"))
+	_hips = Node3D.new()
+	add_child(_hips)
+	_torso = Node3D.new()
+	_hips.add_child(_torso)
+	Toon.add(_torso, Toon.pill(0.22, 0.66), shirt, Vector3(0, 0.27, 0), Vector3(1.08, 1, 0.86))
+	Toon.add(_hips, Toon.pill(0.2, 0.42), trousers, Vector3(0, -0.02, 0), Vector3(1.05, 1, 0.9))
+	for side: int in [-1, 1]:
+		_add_limb(_torso, Vector3(0.27 * side, 0.5, 0), 0.3, 0.28, 0.07, shirt, skin, 0.09)
+	for side: int in [-1, 1]:
+		_add_limb(_hips, Vector3(0.12 * side, 0, 0), HIP, KNEE, 0.09, trousers, trousers, 0.0)
+		Toon.add(_joints[-1], Toon.pill(0.075, 0.27), shoe, Vector3(0, -KNEE, 0.06), Vector3.ONE, Vector3(90, 0, 0))
+	_build_head(false, skin, Toon.paint(Color("2a2624")))
+	Toon.add(_head, Toon.ball(0.275), Toon.paint(Color("2a2624")), Vector3(0, 0.3, -0.05), Vector3(0.99, 0.98, 0.98))
+	_build_signs()
 
 
 func _add_limb(parent: Node3D, at: Vector3, upper: float, lower: float, radius: float,
@@ -241,6 +267,11 @@ func _build_props(modi: bool) -> void:
 		Toon.add(_wheel, Toon.ring(0.44, 0.52), wood, Vector3.ZERO, Vector3.ONE, Vector3(0, 0, 90))
 		for k: int in 4:
 			Toon.add(_wheel, Toon.pill(0.022, 0.96), wood, Vector3.ZERO, Vector3.ONE, Vector3(45 * k, 0, 0))
+	_build_signs()
+
+
+## What the fight does to anybody.
+func _build_signs() -> void:
 	_thread = Node3D.new()
 	_torso.add_child(_thread)
 	for k: int in 6:

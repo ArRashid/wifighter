@@ -4,7 +4,7 @@ extends SceneTree
 ## bodies inside each other.
 ##
 ## godot --path . --script tools/blender/moves/watch.gd -- <out folder> [every=2] [cols=10] [tile=170]
-##     [from=0] [to=999] [side=0|1] [fighters=modi,gandhi] [yaw=0] [wide=0] [follow=0|1|2] [tall=2.15] [quiet] [scene ...]
+##     [from=0] [to=999] [side=0|1] [fighters=modi,gandhi,rahul,kejriwal] [yaw=0] [wide=0] [follow=0|1|2] [tall=2.15] [quiet] [scene ...]
 ## With --headless it only measures. Without a scene all are done. Scenes: see SCENES.
 
 const FRAME: float = 1.0 / 60.0
@@ -46,6 +46,17 @@ const SCENES: Dictionary[String, Array] = {
 	"lathi": ["gandhi", 1500, 100, [[2, R | S, 3]], []],
 	"charkha": ["gandhi", 800, 90, [[2, D | S, 3]], [[9, P, 2]]],
 	"dandi": ["gandhi", 1700, 200, [[2, X, 2]], []],
+	"aloo": ["rahul", 2600, 60, [[2, S, 2]], []],
+	"aloo_power": ["rahul", 2600, 60, [[2, S, 16]], []],
+	"dash": ["rahul", 2100, 70, [[2, R | S, 3]], []],
+	"dash_miss": ["rahul", 4000, 60, [[2, R | S, 3]], []],
+	"escape": ["rahul", 900, 80, [[2, D | S, 3]], []],
+	"machine": ["rahul", 2200, 190, [[2, X, 2]], []],
+	"cough": ["kejriwal", 2600, 80, [[2, S, 2]], []],
+	"jhaadu": ["kejriwal", 1500, 80, [[2, R | S, 3]], []],
+	"dharna": ["kejriwal", 1000, 90, [[2, D | S, 3]], []],
+	"dharna_hit": ["kejriwal", 900, 90, [[2, D | S, 3]], [[9, P, 2]]],
+	"bijli": ["kejriwal", 2200, 180, [[2, X, 2]], []],
 	"intro": ["", 1500, 110, [], []],
 	"finish": ["", 900, 420, [[2, P, 2], [100, X, 2]], []],
 	"win": ["", 900, 150, [[2, P, 2]], []],
@@ -185,7 +196,7 @@ func _play(scene: String, who: StringName, side: int, folder: String, draw: bool
 			crowd.clear()
 			for shot: ShotState in sim.shots:
 				var move: Move = sim.shot_move(shot)
-				crowd.append(ShotView.new(move.shot, move.shot_half / 1000.0, move.high / 1000.0, move.shot_hits))
+				crowd.append(ShotView.new(move.shot, move.shot_half / 1000.0, move.high / 1000.0, move.shot_hits, move.low / 1000.0))
 				parent.add_child(crowd[-1])
 		for k: int in crowd.size():
 			crowd[k].animate(sim.shots[k], tick * FRAME, FRAME)

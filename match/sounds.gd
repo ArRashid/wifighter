@@ -16,6 +16,38 @@ const FILES: Dictionary[StringName, Array] = {
 	&"wood": ["block_1.wav"],
 	&"land": ["land_1.wav", "land_2.wav", "land_3.wav", "land_4.wav"],
 	&"bell": ["mark_out.wav"],
+	# Powers of Rahul Ji and Kejriwal Ji.
+	&"throw": ["throw_1.wav"],
+	&"splat": ["splat_1.wav", "splat_2.wav", "splat_3.wav"],
+	&"coins": ["coins_1.wav"],
+	&"clink": ["coins_2.wav", "coins_3.wav"],
+	&"machine": ["machine_1.wav"],
+	&"rocket": ["rocket_1.wav"],
+	&"broom": ["broom_1.wav", "broom_2.wav"],
+	&"switch": ["switch_1.wav"],
+	&"bolt": ["bolt_1.wav"],
+	&"shock": ["shock_1.wav", "shock_2.wav"],
+}
+## What a move sounds like when it starts, by its title: [sound, volume]. The cough is in Voices.
+const MOVES: Dictionary[StringName, Array] = {
+	&"Escape Velocity": [&"rocket", -5.0],
+	&"Jhaadu Sweep": [&"broom", -3.0],
+}
+## The same for a Super, while the picture stands still.
+const SUPERS: Dictionary[StringName, Array] = {
+	&"Sona Machine": [&"machine", -4.0],
+	&"Free Bijli": [&"switch", -3.0],
+}
+## What flies away, and what it sounds like when it hits.
+const SHOTS: Dictionary[int, Array] = {
+	Move.Shot.POTATO: [&"throw", -3.0],
+	Move.Shot.GOLD: [&"coins", -3.0],
+	Move.Shot.BOLT: [&"bolt", -4.0],
+}
+const SHOT_HITS: Dictionary[int, Array] = {
+	Move.Shot.POTATO: [&"splat", -4.0],
+	Move.Shot.GOLD: [&"clink", -4.0],
+	Move.Shot.BOLT: [&"shock", -5.0],
 }
 
 var _players: Array[AudioStreamPlayer] = []
@@ -23,6 +55,9 @@ var _next: int = 0
 var _streams: Dictionary[StringName, Array] = {}
 var _last: Dictionary[StringName, int] = {}
 var _second: int = 0
+var _sim: FightSim
+## What the last special or Super of each fighter threw.
+var _thrown: Array[int] = [Move.Shot.NONE, Move.Shot.NONE]
 
 
 func _ready() -> void:
@@ -54,8 +89,16 @@ func on_event(event: Array) -> void:
 		FightSim.Event.SWING:
 			var strong: bool = event[2] >= Move.Id.SPECIAL
 			play(&"swing", -7.0 if strong else -12.0, 0.75 if strong else 1.1)
+			if strong:
+				_thrown[event[1]] = Move.Shot.NONE
+				_play_from(MOVES, _title(event[1], event[2]))
+		FightSim.Event.SHOT:
+			_thrown[event[1]] = event[2]
+			_play_from(SHOTS, event[2])
 		FightSim.Event.HIT:
 			_play_hit(event[4], event[5] == 1)
+			if event[4] >= 4:
+				_play_from(SHOT_HITS, _thrown[event[1]])
 		FightSim.Event.THROW:
 			play(&"heavy", -1.0, 0.8)
 			play(&"land", -3.0, 0.85)
@@ -78,9 +121,19 @@ func on_event(event: Array) -> void:
 			play(&"land", -5.0)
 		FightSim.Event.SUPER:
 			play(&"bell", -4.0, 0.6)
+			_play_from(SUPERS, _title(event[1], Move.Id.SUPER))
 		FightSim.Event.KNOCK_OUT:
 			play(&"heavy", -2.0, 0.7)
 			play(&"bell", -8.0, 0.8)
+
+
+func _play_from(list: Dictionary, key: Variant) -> void:
+	if list.has(key):
+		play(list[key][0], list[key][1])
+
+
+func _title(who: int, move: int) -> StringName:
+	return StringName(_sim.defs[who].moves[move].title) if _sim != null else &""
 
 
 ## Ranks: 1 and 2 are punches, 3 kicks, 4 specials, 5 Supers; attacks in the air have 0.
@@ -97,8 +150,9 @@ func _play_hit(rank: int, surprised: bool) -> void:
 		play(&"wood", -9.0, 1.7)
 
 
-## Call every frame: the last ten seconds of a round can be heard.
+## Call every frame: the last ten seconds of a round can be heard, and the moves are known by name.
 func watch(sim: FightSim) -> void:
+	_sim = sim
 	var second: int = ceili(sim.time_left / float(FightSim.TICKS))
 	if sim.phase == FightSim.Phase.FIGHT and not sim.practice and second != _second and second <= 10 and second > 0:
 		play(&"wood", -10.0, 2.0 if second > 3 else 2.5)

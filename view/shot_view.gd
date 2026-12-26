@@ -1,14 +1,20 @@
 class_name ShotView
 extends Node3D
-## Looks of one flying thing: sound wave, salt or the marching crowd.
+## Looks of one flying thing. Sound wave and salt are built here, the others have files of their own.
 
 var kind: Move.Shot
 var _crowd: CrowdView
+var _potatoes: PotatoShot
+var _bolt: BoltShot
+var _cough: CoughCloud
+## For the cough: ticks since it is over, below 0 while it flies, and how big it is.
+var _gone: float = -1.0
+var _age: float = 0.0
 var _hits: int
 var _word: Label3D
 
 
-func _init(shot_kind: Move.Shot, half: float, high: float, hits: int = 1) -> void:
+func _init(shot_kind: Move.Shot, half: float, high: float, hits: int = 1, low: float = 0.0) -> void:
 	kind = shot_kind
 	_hits = hits
 	match kind:
@@ -19,6 +25,16 @@ func _init(shot_kind: Move.Shot, half: float, high: float, hits: int = 1) -> voi
 		Move.Shot.CROWD:
 			_crowd = CrowdView.new()
 			add_child(_crowd)
+		Move.Shot.POTATO, Move.Shot.GOLD:
+			_potatoes = PotatoShot.new(kind == Move.Shot.GOLD, half, low, high)
+			add_child(_potatoes)
+		Move.Shot.BOLT:
+			_bolt = BoltShot.new(half, high)
+			add_child(_bolt)
+		Move.Shot.COUGH:
+			_cough = CoughCloud.new(half, 18)
+			_cough.position.y = (low + high) * 0.5
+			add_child(_cough)
 
 
 func animate(shot: ShotState, clock: float, delta: float) -> void:
@@ -30,11 +46,30 @@ func animate(shot: ShotState, clock: float, delta: float) -> void:
 	if _crowd != null:
 		_crowd.position.x = 0.0
 		_crowd.show_state(shot, _hits, delta)
+	if _potatoes != null:
+		_potatoes.animate(shot, shot.with_power == 1, clock, _hits)
+	if _bolt != null:
+		_bolt.animate(shot)
+	if _cough != null:
+		_gone = -1.0
+		_age = shot.age
+		# Small at the mouth, then as wide as the rules say.
+		_cough.show_at(_age, 1.0, lerpf(0.35, 1.0, smoothstep(0.0, 14.0, _age)) * (1.12 if shot.wait > 0 else 1.0))
 
 
 ## Called when the fight no longer knows this shot. True when it can be taken away.
 func leave(delta: float) -> bool:
-	return _crowd == null or _crowd.leave(delta)
+	if _crowd != null:
+		return _crowd.leave(delta)
+	if _potatoes != null:
+		return _potatoes.leave(delta)
+	if _bolt != null:
+		return _bolt.leave(delta)
+	if _cough != null:
+		_gone = maxf(_gone, 0.0) + delta * 60.0
+		_cough.show_at(_age + _gone, 1.0 - _gone / 24.0, 1.0 + _gone * 0.02)
+		return _gone >= 24.0
+	return true
 
 
 func _build_wave(half: float, high: float) -> void:

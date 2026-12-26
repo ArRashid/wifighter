@@ -2,6 +2,11 @@ extends FightCase
 ## The voices: every fighter with his own voice, no line cut, late or over another one.
 
 const FRAME: float = 1.0 / 60.0
+## Everyone against everyone, and each against himself.
+const PAIRS: Array[Array] = [
+	[&"modi", &"gandhi"], [&"rahul", &"kejriwal"], [&"gandhi", &"rahul"], [&"kejriwal", &"modi"], [&"modi", &"rahul"],
+	[&"kejriwal", &"gandhi"], [&"modi", &"modi"], [&"gandhi", &"gandhi"], [&"rahul", &"rahul"], [&"kejriwal", &"kejriwal"],
+]
 
 var voices: Voices
 ## Everything that was heard: {moment, clip, who, from, to, cut}
@@ -55,6 +60,10 @@ func _grunts() -> Array[Dictionary]:
 	return heard.filter(func(sound: Dictionary) -> bool: return sound.clip not in Voices.TEXTS)
 
 
+func _speakers() -> Array:
+	return Fighters.ALL.map(func(id: StringName) -> String: return String(id)) + ["studio"]
+
+
 func _length(clip: StringName) -> float:
 	return Voices.stream_of(clip).get_length()
 
@@ -66,7 +75,7 @@ func test_every_clip_exists_and_is_used() -> void:
 		check(absf(_length(clip) - Voices.SECONDS.get(clip, 0.0)) < 0.02, "SECONDS of %s is not %.2f" % [clip, _length(clip)])
 	var used: Array = []
 	for moment: StringName in Voices.MOMENTS:
-		for who: String in ["modi", "gandhi", "studio"]:
+		for who: String in _speakers():
 			used.append_array(Voices.MOMENTS[moment].get(who, []))
 	for clip: StringName in Voices.TEXTS:
 		check(clip in used, "%s has a moment" % clip)
@@ -78,24 +87,82 @@ func test_every_clip_exists_and_is_used() -> void:
 func test_own_voice_and_enough_time() -> void:
 	for moment: StringName in Voices.MOMENTS:
 		var rule: Dictionary = Voices.MOMENTS[moment]
-		for who: String in ["modi", "gandhi", "studio"]:
+		for who: String in _speakers():
 			for clip: StringName in rule.get(who, []):
 				var folder: String = "common" if who == "studio" else who
 				check(clip.begins_with(folder + "/"), "%s speaks as %s" % [who, clip])
 				check((rule.get("after", 0.0) as float) + _length(clip) <= rule["room"], "%s is too long for %s" % [clip, moment])
 		if rule.has("studio"):
 			equal(rule["rank"], Voices.Rank.MAIN, "studio only in the pauses: %s" % moment)
-	for title: StringName in [&"Mic Drop", &"Jhappi Grab", &"56-inch Chest", &"Salt Wave", &"Lathi Sweep"]:
-		var found: bool = false
-		for id: StringName in Fighters.ALL:
-			for move: Move in Fighters.get_def(id).moves.values():
-				found = found or move.title == title
-		check(found, "a move is called %s" % title)
+	for title: StringName in [&"Mic Drop", &"Jhappi Grab", &"56-inch Chest", &"Salt Wave", &"Lathi Sweep", &"Aloo Toss",
+			&"Bharat Jodo Dash", &"Escape Velocity", &"Khaansi Cloud", &"Jhaadu Sweep", &"Dharna"]:
+		var owner: StringName = _owner(title)
+		check(owner != &"", "a move is called %s" % title)
+		check(Voices.MOMENTS[title].has(String(owner)), "%s shouts at %s" % [owner, title])
+
+
+func _owner(title: StringName) -> StringName:
+	for id: StringName in Fighters.ALL:
+		for move: Move in Fighters.get_def(id).moves.values():
+			if move.title == title:
+				return id
+	return &""
+
+
+## Every fighter has something to say at every moment of a fighter, and all his sounds without words.
+func test_nobody_is_mute() -> void:
+	for id: StringName in Fighters.ALL:
+		for moment: StringName in Voices.MOMENTS:
+			if not Voices.MOMENTS[moment].has("studio") and _owner(moment) == &"":
+				check(not Voices.MOMENTS[moment].get(String(id), []).is_empty(), "%s speaks at %s" % [id, moment])
+		for kind: StringName in Voices.GRUNTS:
+			check(kind == &"cough" or Voices.GRUNTS[kind].get(String(id), 0) > 0, "%s has %s" % [id, kind])
+
+
+## Words or a cough, but never both from one mouth.
+func test_the_cloud_is_a_cough_or_a_word() -> void:
+	_open(Fighters.KEJRIWAL, Fighters.RAHUL)
+	var words: int = 0
+	for i: int in 40:
+		heard.clear()
+		_send([FightSim.Event.SWING, 0, Move.Id.SPECIAL], 0.32)
+		_send([FightSim.Event.SHOT, 0, Move.Shot.COUGH], 12.0)
+		equal(heard.size(), 1, "one sound for the cloud")
+		if not _lines().is_empty():
+			words += 1
+		else:
+			equal(heard[0].moment, &"cough", "he coughs")
+	check(words > 0 and words <= Voices.MOST, "%d times with words" % words)
+
+
+## The powers can be told apart: each has its own sound, once.
+func test_powers_have_sounds() -> void:
+	var sounds: Sounds = Sounds.new()
+	tree.root.add_child(sounds)
+	start(Fighters.RAHUL, Fighters.KEJRIWAL)
+	sounds.watch(sim)
+	for row: Array in [
+		[[FightSim.Event.SWING, 0, Move.Id.SPECIAL_DOWN], &"rocket"], [[FightSim.Event.SWING, 1, Move.Id.SPECIAL_FORWARD], &"broom"],
+		[[FightSim.Event.SUPER, 0], &"machine"], [[FightSim.Event.SUPER, 1], &"switch"],
+		[[FightSim.Event.SHOT, 0, Move.Shot.POTATO], &"throw"], [[FightSim.Event.HIT, 0, 1, 60, 4, 0], &"splat"],
+		[[FightSim.Event.SHOT, 0, Move.Shot.GOLD], &"coins"], [[FightSim.Event.HIT, 0, 1, 50, 5, 0], &"clink"],
+		[[FightSim.Event.SHOT, 1, Move.Shot.BOLT], &"bolt"], [[FightSim.Event.HIT, 1, 0, 60, 5, 0], &"shock"],
+	]:
+		var before: int = sounds._next
+		sounds.on_event(row[0])
+		var played: Array = range(before, before + posmod(sounds._next - before, Sounds.PLAYERS)).map(func(i: int) -> AudioStream:
+			return sounds._players[i % Sounds.PLAYERS].stream)
+		equal(played.filter(func(s: AudioStream) -> bool: return s in sounds._streams[row[1]]).size(), 1, "%s is heard once" % row[1])
+	var next: int = sounds._next
+	sounds.on_event([FightSim.Event.SWING, 0, Move.Id.SPECIAL_FORWARD])
+	sounds.on_event([FightSim.Event.HIT, 0, 1, 90, 4, 0])
+	equal(posmod(sounds._next - next, Sounds.PLAYERS), 3, "a shoulder is no potato")
+	sounds.queue_free()
 
 
 ## No event may break anything, whatever order they come in.
 func test_every_event_is_understood() -> void:
-	for pair: Array in [[Fighters.MODI, Fighters.GANDHI], [Fighters.GANDHI, Fighters.GANDHI]]:
+	for pair: Array in PAIRS:
 		_open(pair[0], pair[1])
 		for who: int in 2:
 			for event: Array in [
@@ -112,10 +179,12 @@ func test_every_event_is_understood() -> void:
 
 
 func test_big_moments_always_speak() -> void:
-	for seed_: int in 6:
-		_open(Fighters.ALL[seed_ % 2], Fighters.ALL[1 - seed_ % 2], seed_)
+	for seed_: int in PAIRS.size():
+		_open(PAIRS[seed_][0], PAIRS[seed_][1], seed_)
 		for event: Array in [[FightSim.Event.ROUND, 0, 1], [FightSim.Event.SUPER, 0], [FightSim.Event.SUPER, 1],
 				[FightSim.Event.FINISH_HIM, 0], [FightSim.Event.FINISHER, 0]]:
+			if event == [FightSim.Event.SUPER, 1] and PAIRS[seed_][0] == PAIRS[seed_][1]:
+				continue # The same line twice in a row is not said.
 			heard.clear()
 			_send(event, 6.0)
 			equal(_lines().size(), 1, "%s speaks" % FightSim.Event.keys()[event[0]])
@@ -183,8 +252,8 @@ func test_whole_matches_sound_natural() -> void:
 	var time: float = 0.0
 	var cut: int = 0
 	var all: int = 0
-	for k: int in 6:
-		_open(Fighters.ALL[k % 2], Fighters.ALL[(k / 2 + k) % 2], k + 1)
+	for k: int in PAIRS.size():
+		_open(PAIRS[k][0], PAIRS[k][1], k + 1)
 		sim = FightSim.new(sim.defs[0].id, sim.defs[1].id)
 		var players: Array[Computer] = [Computer.new(k % 3, 0, k * 2 + 1), Computer.new(k % 3, 1, k * 2 + 2)]
 		var bell: Array[float] = []
@@ -226,7 +295,7 @@ func test_whole_matches_sound_natural() -> void:
 			return
 	check(talk / time < 0.4, "words %d %% of the time" % int(100.0 * talk / time))
 	check(cut * 50 <= all, "%d of %d lines faded" % [cut, all])
-	print("     %d lines in %d matches, %d faded, words %d %% of the time" % [all, 6, cut, int(100.0 * talk / time)])
+	print("     %d lines in %d matches, %d faded, words %d %% of the time" % [all, PAIRS.size(), cut, int(100.0 * talk / time)])
 
 
 func test_volume_mute_and_soft_duck() -> void:

@@ -88,6 +88,9 @@ class Controls:
         for k in CHANNELS:
             setattr(new, k, getattr(self, k).copy())
         new.notes = list(self.notes)
+        for k in ("thumb_l", "thumb_r"):
+            if hasattr(self, k):
+                setattr(new, k, getattr(self, k))
         return new
 
     def at(self, places):
@@ -263,16 +266,18 @@ class Rig:
             if name in turns:
                 world[:, i] = turns[name] @ b.rest_turn[i]
             elif name[:5] in ("index", "middl", "ring_", "pinky", "thumb") and "leaf" not in name:
-                world[:, i] = world[:, p] @ self._finger(name, getattr(c, "grip_" + name[-1]))
+                world[:, i] = world[:, p] @ self._finger(name, getattr(c, "grip_" + name[-1]), getattr(c, "thumb_" + name[-1], None))
             else:
                 world[:, i] = (world[:, p] if p >= 0 else I) @ (flip(b.rest_turn[p]) @ b.rest_turn[i] if p >= 0 else b.rest_turn[i])
             local[:, i] = (flip(world[:, p]) if p >= 0 else I) @ world[:, i]
         return m.Pose(b, c.hips.copy(), local)
 
-    def _finger(self, name, grip):
-        """grip: [curl, spread flat]. 0 is a straight hand, 1 a closed fist."""
+    def _finger(self, name, grip, thumb):
+        """grip: [curl, spread flat]. 0 is a straight hand, 1 a closed fist. thumb: 1 where it stands out of the fist."""
         b, i = self.body, self.body.id[name]
         curl = grip[:, 0] * (1.0 - grip[:, 1] if name.startswith("index") else 1.0)
+        if thumb is not None and name.startswith("thumb"):
+            curl = curl * (1.0 - thumb)
         open_hand = flip(b.rest_turn[b.parent[i]]) @ b.rest_turn[i]
         n = len(grip)
         return m.mix(np.tile(open_hand, (n, 1, 1)), np.tile(self.fist[name], (n, 1, 1)), curl)

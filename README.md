@@ -6,13 +6,17 @@
 
 | Fight | Super | Choose |
 |---|---|---|
-| ![Modi Ji kicks Gandhi Ji in a TV news studio](fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg) | ![Dandi March: a crowd runs over the opponent](fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg) | ![Choosing the fighters and the level](fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg) |
+| ![Modi Ji kicks Gandhi Ji in a TV news studio](fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg) | ![Sona Machine: Rahul Ji shoots gold at Modi Ji](fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg) | ![Choosing one of four fighters and the level](fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg) |
 
 ## ⚡ Get it
 
 | Source | Updates | Needs |
 |---|---|---|
 | [GitHub releases](https://github.com/ArRashid/wifighter/releases/latest) | The game tells you and installs after you agree | Android 7 or newer, 64 bit |
+| [Our repo for the F-Droid app](https://arrashid.gitlab.io/fdroid/repo?fingerprint=42C225A5E328D3C0A3BC96B7F3B6A9546F1EDDA52587545A4E62D2B981C6D92C) | The F-Droid app updates it, within about a day | The same, and the F-Droid app |
+| Main catalogue of F-Droid | Planned | The same |
+
+The first two are the same file, so you can change between them freely. Friend battles need the same version on both phones.
 
 ⚠️ New and hardly tried on real phones yet. Please [tell us](https://github.com/ArRashid/wifighter/issues) how it runs on yours.
 
@@ -20,7 +24,7 @@
 
 | Part | Content |
 |---|---|
-| Fighters | Modi Ji (power) and Gandhi Ji (counter), each with 3 specials, a Super and a finisher |
+| Fighters | Modi Ji (power), Gandhi Ji (counter), Rahul Ji (speed) and Kejriwal Ji (trouble), each with 3 specials, a Super and a finisher |
 | Modes | Friend battle, computer (Easy, Medium, Hard), practice; two players on one PC |
 | Stage | The loudest news studio of India |
 | Joining | Search the Wi-Fi, scan a QR code, or type the address |
@@ -29,12 +33,12 @@
 
 ## 🥊 Moves
 
-| Button | Modi Ji | Gandhi Ji |
-|---|---|---|
-| Special | Mic Drop | Salt Wave |
-| Forward + Special | Jhappi Grab | Lathi Sweep |
-| Down + Special | 56-inch Chest | Charkha Shield |
-| Super, full power | Surprise Landing | Dandi March |
+| Button | Modi Ji | Gandhi Ji | Rahul Ji | Kejriwal Ji |
+|---|---|---|---|---|
+| Special | Mic Drop | Salt Wave | Aloo Toss | Khaansi Cloud |
+| Forward + Special | Jhappi Grab | Lathi Sweep | Bharat Jodo Dash | Jhaadu Sweep |
+| Down + Special | 56-inch Chest | Charkha Shield | Escape Velocity | Dharna |
+| Super, full power | Surprise Landing | Dandi March | Sona Machine | Free Bijli |
 
 ## 🔧 Run it from source
 

@@ -1,8 +1,8 @@
 class_name FighterProps
 extends Node3D
-## Things a fighter holds or has around him: microphone, stick, spinning wheel, thread,
-## stars, sparks and plane. Things in a hand hang on its bone; the grip is worked out from
-## the fingers, so it fits any body.
+## Things a fighter holds or has around him. Which ones he has stands in FighterLooks. Things in a hand
+## hang on its bone; the grip is worked out from the fingers, so it fits any body. Everything that comes
+## and goes follows from the ticks of the fight, so a jump back in time shows it right again.
 
 const STICK: float = 1.5
 ## Both hands are needed: the stick lies on the floor beside him.
@@ -17,13 +17,25 @@ static var _paints: Dictionary[StringName, StandardMaterial3D] = {}
 var id: StringName
 var skeleton: Skeleton3D
 var mic: Node3D
+## The long thing in his hands now: stick, broom or placard, and how long it is.
 var stick: Node3D
+var length: float = STICK
 var wheel: Node3D
 var thread: Node3D
 var stars: Node3D
 var plane: Node3D
 var sparks: CPUParticles3D
+var potato: MeshInstance3D
+var machine: SonaMachine
+var power_switch: PowerSwitch
+var flames: RocketFlames
+var glint: MeshInstance3D
+var breath: CoughCloud
+## Where the first hand has to be to hold something that stands in the room, and how much it does.
+var pull: float = 0.0
+var pull_at: Vector3
 
+var _long: Dictionary[StringName, Node3D] = {}
 var _size: float = 1.0
 var _holds: Dictionary[StringName, Transform3D] = {}
 var _bones: Dictionary[StringName, int] = {}
@@ -42,6 +54,9 @@ var _raised: float = 0.0
 var _close: FighterState.Act = FighterState.Act.HELD
 var _holding: bool = true
 var _laid: float = 0.0
+## Size of a thing that comes and goes, and where its flat side looks (zero: as the hand turns it).
+var _swells: float = 1.0
+var _flat: Vector3
 var _upright: float = 0.0
 var _wheel_size: float = 0.0
 var _started: bool = false
@@ -59,16 +74,30 @@ func _init(fighter: StringName, bones: Skeleton3D) -> void:
 		_bones[bone] = skeleton.find_bone(bone)
 	for side: StringName in [&"Left", &"Right"]:
 		_holds[side] = _find_grip(side)
-	if id == Fighters.MODI:
-		mic = _build_mic()
-		plane = _build_plane()
-	else:
-		stick = _build_stick()
-		wheel = _build_wheel()
+	var looks: Dictionary = FighterLooks.of(id)
+	for thing: StringName in looks["things"]:
+		match thing:
+			&"mic": mic = _build_mic()
+			&"plane": plane = _build_plane()
+			&"wheel": wheel = _build_wheel()
+			&"potato": potato = HandThings.potato(false)
+			&"flames": flames = RocketFlames.new(_size)
+			&"machine": machine = SonaMachine.new()
+			&"glint": glint = HandThings.glint()
+			&"breath": breath = CoughCloud.new(0.17, 7)
+			&"power_switch": power_switch = PowerSwitch.new()
+	for clip: StringName in looks["long"]:
+		var long: Node3D = null
+		match looks["long"][clip]:
+			&"stick": long = _build_stick()
+			&"broom": long = HandThings.broom()
+			&"placard": long = HandThings.placard()
+		_long[clip] = long
+	stick = _long.get(&"", _long.values()[0] if not _long.is_empty() else null)
 	thread = _build_thread()
 	stars = _build_stars()
 	sparks = _build_sparks()
-	for part: Node3D in [mic, stick, wheel, thread, stars, plane]:
+	for part: Node3D in [mic, wheel, thread, stars, plane, potato, machine, power_switch, flames, glint, breath] + _long.values():
 		if part != null:
 			part.visible = false
 			add_child(part)
@@ -116,34 +145,39 @@ func show_state(sim: FightSim, i: int, clip: FighterClip, time: float, clock: fl
 				var way: Vector3 = (mouth - mic.position).normalized()
 				mic.basis = Basis(Quaternion(up, up.slerp(way, minf(1.0, 0.8 / maxf(0.01, up.angle_to(way)))).normalized())) * mic.basis
 	if wheel != null:
-		var spins: bool = in_move and fighter.move == Move.Id.SPECIAL_DOWN and fighter.tick <= sim.def_move(i).counter_to
+		var spins: bool = in_move and sim.def_move(i).counter_to > 0 and fighter.tick <= sim.def_move(i).counter_to
 		_wheel_size = move_toward(_wheel_size, 1.0 if spins else 0.0, delta * 9.0)
 		wheel.visible = _wheel_size > 0.01
 		wheel.scale = Vector3.ONE * maxf(0.01, _wheel_size) * _size
 		var hips: Vector3 = skeleton.get_bone_global_pose(_bones[&"Hips"]).origin
 		wheel.position = Vector3(0, hips.y + 0.22 * _size, hips.z + 0.62 * _size)
 		_wheel_turns.rotation.x = clock * 15.0
-		stick.visible = not wheel.visible
-		var hold: Vector2 = clip.hold_at(time)
-		if fighter.act == FighterState.Act.HELD:
-			# Only its end shows in front of the fist, the rest is behind his shoulder.
-			hold = Vector2(0.08, 0.0)
-			_taken = move_toward(_taken, 0.0, delta * 9.0)
-		var quick: float = 1.0 - exp(-22.0 * delta)
-		_grip = lerpf(_grip, hold.x, quick)
-		_second = lerpf(_second, hold.y, quick if _turned <= 0.0 else 1.0 - exp(-7.0 * delta))
-		var near: bool = fighter.act in [FighterState.Act.HELD, FighterState.Act.HOLDING]
-		if near:
-			_close = fighter.act
-		_upright = move_toward(_upright, 1.0 if near else 0.0, delta * 9.0)
-		var lies: bool = fighter.act in [FighterState.Act.DOWN, FighterState.Act.OUT] or (fighter.act == FighterState.Act.FALL and fighter.vy < 0)
-		_laid = move_toward(_laid, 1.0 if lies else 0.0, delta * 7.0)
-		_holding = clip.name not in PUT_DOWN
-		_hold_stick()
-		if not _holding:
-			stick.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(89.3)), Vector3(0.42 if fighter.face > 0 else -0.42, 0.03, -0.7) * _size)
+	if stick != null:
+		_show_long(sim, i, clip, time, delta)
+	var frame: float = time * FighterClips.RATE
+	pull = 0.0
+	if potato != null:
+		_show_potato(fighter, clip, frame)
+	if machine != null:
+		_stand(machine, fighter, clip.name == &"machine")
+		if machine.visible:
+			machine.show_at(frame, clock)
+	if power_switch != null:
+		_stand(power_switch, fighter, clip.name == &"bijli")
+		if power_switch.visible:
+			power_switch.show_at(frame, clock)
+			pull = smoothstep(12.0, 18.0, frame) * (1.0 - smoothstep(53.0, 57.0, frame))
+			pull_at = power_switch.transform * power_switch.grip()
+	if flames != null:
+		flames.visible = clip.name == &"escape_up"
+		if flames.visible:
+			flames.show_at(frame, clock, skeleton)
+	if glint != null:
+		_show_glint(clip, frame)
+	if breath != null:
+		_show_breath(clip, frame, clock)
 	thread.visible = fighter.act == FighterState.Act.HIT and fighter.stun == CAUGHT_STUN \
-			and sim.defs[1 - i].id == Fighters.GANDHI
+			and FighterLooks.of(sim.defs[1 - i].id)["things"].has(&"wheel")
 	if thread.visible:
 		# From the hips to the shoulders, however he bends.
 		var low: Transform3D = skeleton.get_bone_global_pose(_bones[&"Spine"])
@@ -161,6 +195,100 @@ func show_state(sim: FightSim, i: int, clip: FighterClip, time: float, clock: fl
 		plane.visible = sim.is_away(i)
 		plane.rotation = Vector3(-0.35 if fighter.tick < FightSim.LANDING_LOCK else 0.5, 0, 0.06 * sin(clock * 9.0))
 	sparks.emitting = fighter.with_power == 1 or (in_move and fighter.move == Move.Id.SUPER)
+
+
+## Something as long as a stick. Gandhi Ji always has his; broom and placard grow out of the fists and shrink again.
+func _show_long(sim: FightSim, i: int, clip: FighterClip, time: float, delta: float) -> void:
+	var fighter: FighterState = sim.fighters[i]
+	var always: bool = _long.has(&"")
+	if not always:
+		var now: Node3D = _long.get(clip.name)
+		for other: Node3D in _long.values():
+			other.visible = other == now
+		if now == null:
+			_second = 0.0
+			return
+		stick = now
+		length = now.get_meta(&"length")
+	else:
+		stick.visible = wheel == null or not wheel.visible
+	var hold: Vector2 = clip.hold_at(time)
+	if fighter.act == FighterState.Act.HELD:
+		# Only its end shows in front of the fist, the rest is behind his shoulder.
+		hold = Vector2(0.08, 0.0)
+		_taken = move_toward(_taken, 0.0, delta * 9.0)
+	var quick: float = 1.0 - exp(-22.0 * delta)
+	_grip = lerpf(_grip, hold.x, quick) if always else hold.x
+	_second = lerpf(_second, hold.y, quick if _turned <= 0.0 else 1.0 - exp(-7.0 * delta))
+	var near: bool = fighter.act in [FighterState.Act.HELD, FighterState.Act.HOLDING]
+	if near:
+		_close = fighter.act
+	_upright = move_toward(_upright, 1.0 if near else 0.0, delta * 9.0)
+	var lies: bool = fighter.act in [FighterState.Act.DOWN, FighterState.Act.OUT] or (fighter.act == FighterState.Act.FALL and fighter.vy < 0)
+	_laid = move_toward(_laid, 1.0 if lies else 0.0, delta * 7.0)
+	_holding = clip.name not in PUT_DOWN
+	_swells = 1.0
+	if not always:
+		var frame: float = time * FighterClips.RATE
+		_swells = smoothstep(0.0, 5.0, frame) * (1.0 - smoothstep(clip.length * FighterClips.RATE - 12.0, clip.length * FighterClips.RATE - 5.0, frame))
+		stick.visible = _swells > 0.02
+		_flat = _flat_side(clip.name, frame)
+	_hold_stick()
+	if not _holding:
+		stick.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(89.3)), Vector3(0.42 if fighter.face > 0 else -0.42, 0.03, -0.7) * _size)
+
+
+## Where the flat side of the broom or the board looks, seen from him.
+func _flat_side(clip: StringName, frame: float) -> Vector3:
+	if clip == &"jhaadu":
+		return Vector3(0, 1, -0.35)
+	# To the camera and a little to the other; for the blow the board comes down flat.
+	var camera: Vector3 = Vector3(-0.8 if _hand == &"Right" else 0.8, 0.0, 0.6)
+	return camera.lerp(Vector3(0, -0.6, 1), smoothstep(24.0, 28.0, frame)).lerp(camera, smoothstep(38.0, 46.0, frame))
+
+
+func _show_potato(fighter: FighterState, clip: FighterClip, frame: float) -> void:
+	potato.visible = (clip.name == &"aloo" and frame > 4.0 and frame < clip.hit * FighterClips.RATE - 0.4) or (clip.name == &"machine" and machine != null and machine.in_hand(frame) >= 0)
+	if not potato.visible:
+		return
+	potato.material_override = HandThings.potato_paint(fighter.with_power == 1)
+	var side: StringName = _hand if clip.name == &"aloo" or machine.in_hand(frame) % 2 == 1 else free_side()
+	var hand: Transform3D = skeleton.get_bone_global_pose(_bones[side + "Hand"]) * _holds[side]
+	potato.transform = Transform3D(hand.basis.scaled(Vector3.ONE * _size), hand.origin - hand.basis.z.normalized() * 0.015)
+
+
+## Stands on the floor beside or behind him, on the side away from the camera.
+func _stand(thing: Node3D, fighter: FighterState, shown: bool) -> void:
+	thing.visible = shown
+	if shown:
+		thing.scale = Vector3(fighter.face, 1, 1) * _size
+
+
+## The little star beside the eye of somebody who winks: always his left one, see the shape in the models.
+func _show_glint(clip: FighterClip, frame: float) -> void:
+	var since: float = -1.0
+	for row: Array in FighterLooks.FACES.get(clip.name, []):
+		if row[2] == &"wink" and clip.name == FighterLooks.ROWS[Fighters.RAHUL]["finisher"]:
+			since = frame - row[0]
+	glint.visible = since > 7.0 and since < 23.0
+	if glint.visible:
+		var head: Transform3D = skeleton.get_bone_global_pose(_bones[&"Head"])
+		glint.position = head * (Vector3(0.062, 0.070, 0.095) * _size)
+		glint.scale = Vector3.ONE * maxf(0.01, sin(PI * (since - 7.0) / 16.0)) * 0.75 * _size
+		(glint.material_override as ShaderMaterial).set_shader_parameter(&"turn", since * 0.09)
+
+
+## Little clouds of the cough that has no harm in it.
+func _show_breath(clip: FighterClip, frame: float, clock: float) -> void:
+	var since: float = 99.0
+	for row: Array in FighterLooks.FACES.get(clip.name, []):
+		if row[2] == &"mouth_open" and row[3] >= 0.7 and frame >= row[0] and clip.name in [&"cough", &"sab_mile", &"win_kejriwal"]:
+			since = minf(since, frame - row[0])
+	breath.visible = since < 32.0
+	if breath.visible:
+		var head: Transform3D = skeleton.get_bone_global_pose(_bones[&"Head"])
+		breath.position = head * (Vector3(0, 0.02, 0.15) * _size) + head.basis.z.normalized() * 0.35 * (1.0 - exp(-since * 0.11))
+		breath.show_at(clock * 60.0, smoothstep(0.0, 3.0, since) * (1.0 - smoothstep(12.0, 32.0, since)), 0.6 + since * 0.035)
 
 
 func _in_hand(grip: float) -> Transform3D:
@@ -191,12 +319,12 @@ func _hold_stick() -> void:
 	var grip: float = _grip
 	# It never goes through the floor: the hand slides instead.
 	for k: int in 2:
-		var end: float = grip if k == 0 else grip - STICK
+		var end: float = grip if k == 0 else grip - length
 		var height: float = at.origin.y - up.y * end + get_parent_node_3d().position.y
 		if height < 0.02 and absf(up.y) > 0.05:
 			grip -= (0.02 - height) / up.y
 	_at = at
-	_held_at = clampf(grip, 0.05, STICK - 0.05)
+	_held_at = clampf(grip, 0.05, length - 0.05)
 	if _turned > 0.0:
 		var part: float = smoothstep(0.0, 1.0, _turned)
 		var old: Vector3 = _turned_from.basis.y.normalized()
@@ -207,7 +335,12 @@ func _hold_stick() -> void:
 
 
 func _put_stick() -> void:
-	stick.transform = _at * Transform3D(Basis.IDENTITY, Vector3(0, -minf(_held_at + _taken, STICK - 0.05), 0))
+	var at: Transform3D = _at
+	if _flat != Vector3.ZERO:
+		var up: Vector3 = at.basis.y.normalized()
+		var side: Vector3 = up.cross(_flat).normalized()
+		at.basis = Basis(side, up, side.cross(up))
+	stick.transform = at * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * _swells), Vector3(0, -minf(_held_at + _taken, length - 0.05) * _swells, 0))
 
 
 ## After the other body is known: the stick ends at his skin, the hands slide along it. It comes back slowly.
@@ -217,7 +350,7 @@ func take_up(room: float, delta: float) -> void:
 	if not _holding:
 		return
 	_hold_stick()
-	var needed: float = maxf(0.0, STICK - _held_at - maxf(LEAST, room + PRESS))
+	var needed: float = maxf(0.0, length - _held_at - maxf(LEAST, room + PRESS))
 	_taken = needed if needed > _taken else move_toward(_taken, needed, delta * 2.5)
 	_raised = move_toward(_raised, clampf((LEAST - PRESS - room) / 0.12, 0.0, 1.0), delta * 7.0)
 	if _raised > 0.0:
@@ -225,7 +358,7 @@ func take_up(room: float, delta: float) -> void:
 		var now: Vector3 = _at.basis.y.normalized()
 		var past: Vector3 = Vector3(0.55 if _hand == &"Left" else -0.55, 0.8, 0.1).normalized()
 		_at.basis = Basis(Quaternion(now, now.slerp(past, smoothstep(0.0, 1.0, _raised)).normalized())) * _at.basis
-	var behind: float = minf(_held_at + _taken, STICK - 0.05)
+	var behind: float = minf(_held_at + _taken, length - 0.05)
 	var up: Vector3 = _at.basis.y.normalized()
 	var height: float = _at.origin.y + get_parent_node_3d().position.y - 0.02
 	if _taken > 0.01 and up.y * behind > height and height > 0.0:
@@ -245,7 +378,11 @@ func along(way: float) -> Vector3:
 ## The point of the stick next to a fist that wants to close around it.
 func near(point: Vector3) -> Vector3:
 	var way: float = (point - _at.origin).dot(_at.basis.y.normalized())
-	return along(clampf(way, 0.12, STICK - 0.08 - _held_at - _taken))
+	return along(clampf(way, 0.12, length - 0.08 - _held_at - _taken))
+
+
+func first_side() -> StringName:
+	return _hand
 
 
 func free_side() -> StringName:

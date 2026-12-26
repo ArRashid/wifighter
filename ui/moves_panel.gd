@@ -21,6 +21,18 @@ const NOTES: Dictionary[StringName, Dictionary] = {
 		Move.Id.SPECIAL_DOWN: "Catches a hit and answers it. Sends shots back.",
 		Move.Id.SUPER: "The whole march runs over the opponent.",
 	},
+	Fighters.RAHUL: {
+		Move.Id.SPECIAL: "Throws a potato. With power it turns to gold.",
+		Move.Id.SPECIAL_FORWARD: "Runs across the studio, shoulder first.",
+		Move.Id.SPECIAL_DOWN: "Shoots up. Best against jumps.",
+		Move.Id.SUPER: "Potatoes go in, gold comes out. Fast.",
+	},
+	Fighters.KEJRIWAL: {
+		Move.Id.SPECIAL: "A slow cloud of cough fills the way.",
+		Move.Id.SPECIAL_FORWARD: "Long, low sweep with the broom.",
+		Move.Id.SPECIAL_DOWN: "Sits down, takes three hits, then jumps up.",
+		Move.Id.SUPER: "Free electricity for the opponent.",
+	},
 }
 const BASICS: Array[Array] = [
 	["Block", "Hold back. Low attacks: hold down and back."],

@@ -2,12 +2,15 @@ class_name FighterFace
 extends RefCounted
 ## The face of a fighter: blend shapes that follow the state of the fight. Models without them are left alone.
 
-const SHAPES: Array[StringName] = [&"blink", &"mouth_open", &"smile", &"angry", &"pain"]
+const SHAPES: Array[StringName] = [&"blink", &"mouth_open", &"smile", &"angry", &"pain", &"wink"]
+## A model may have a shape for one eye. Without it a wink closes both.
+const WINKS: Array[StringName] = [&"wink", &"wink_l", &"wink_r", &"blink_l", &"blink_r", &"blink_left", &"blink_right"]
 ## How fast a face changes, in full changes a second. Pain comes at once and goes slowly.
 const QUICK: float = 14.0
 const SLOW: float = 5.0
 
 var _places: Array[Array] = []
+var _can_wink: bool = false
 var _now: Dictionary[StringName, float] = {}
 var _want: Dictionary[StringName, float] = {}
 ## Seconds of the words being spoken now, and how long they last.
@@ -18,9 +21,12 @@ var _speech: float = 0.0
 func _init(skeleton: Skeleton3D) -> void:
 	for mesh: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
 		for shape: StringName in SHAPES:
-			var at: int = mesh.find_blend_shape_by_name(shape)
-			if at >= 0:
-				_places.append([mesh, at, shape])
+			for name: StringName in (WINKS if shape == &"wink" else [shape] as Array[StringName]):
+				var at: int = mesh.find_blend_shape_by_name(name)
+				if at >= 0:
+					_places.append([mesh, at, shape])
+					_can_wink = _can_wink or shape == &"wink"
+					break
 	for shape: StringName in SHAPES:
 		_now[shape] = 0.0
 
@@ -44,6 +50,8 @@ func show_state(sim: FightSim, i: int, clip: StringName, time: float, delta: flo
 	if _places.is_empty():
 		return
 	_want = wanted(sim, i, clip, time)
+	if not _can_wink and _want.has(&"wink"):
+		_want[&"blink"] = maxf(_want.get(&"blink", 0.0), _want[&"wink"])
 	if _spoken < _speech:
 		_spoken += delta
 		_want[&"mouth_open"] = maxf(0.5 * _want.get(&"mouth_open", 0.0), _syllables(_spoken))
@@ -92,10 +100,17 @@ static func wanted(sim: FightSim, i: int, clip: StringName, time: float) -> Dict
 				face[&"mouth_open"] = _syllables(time)
 			face[&"angry"] = 0.35
 			face.erase(&"smile")
-		&"pray":
-			face = {&"smile": 0.35, &"blink": 0.95}
-		&"win_modi", &"win_gandhi":
-			face = {&"smile": 1.0, &"mouth_open": 0.15}
+		&"fall", &"land", &"lie":
+			if fighter.act == FighterState.Act.DIZZY:
+				face = {&"pain": 0.5, &"blink": 1.0, &"mouth_open": 0.3 if clip == &"fall" else 0.1}
+	if FighterLooks.FACES.has(clip):
+		var told: Dictionary[StringName, float] = {}
+		var frame: float = time * FighterClips.RATE
+		for part: Array in FighterLooks.FACES[clip]:
+			if frame >= part[0] and frame <= part[1] and not told.has(part[2]):
+				told[part[2]] = part[3]
+		if not told.is_empty():
+			face = told
 	if not face.has(&"blink"):
 		face[&"blink"] = _blink(sim.tick + i * 71) * (1.0 - 0.7 * face.get(&"pain", 0.0))
 	return face
@@ -112,7 +127,7 @@ static func _attack(sim: FightSim, i: int) -> Dictionary[StringName, float]:
 	var near: float = 1.0 - smoothstep(2.0, 12.0, absf(fighter.tick - move.startup - 1.0))
 	if fighter.move == Move.Id.SUPER:
 		return {&"angry": 0.8, &"mouth_open": 0.9 if sim.freeze > 0 or near > 0.0 else 0.3}
-	if fighter.move == Move.Id.SPECIAL_FORWARD and sim.defs[i].id == Fighters.MODI:
+	if FighterLooks.of(sim.defs[i].id)["smiles"].has(fighter.move):
 		return {&"smile": 1.0, &"mouth_open": 0.3}
 	return {&"angry": 1.0, &"mouth_open": 0.4 * near}
 

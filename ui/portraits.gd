@@ -7,17 +7,22 @@ const FACE: StringName = &"face"
 const BUST: StringName = &"bust"
 const FULL: StringName = &"full"
 const WIN: StringName = &"win"
-const COLORS: Dictionary[StringName, Color] = {Fighters.MODI: Color("ff7a1a"), Fighters.GANDHI: Color("3fb6a8")}
+const COLORS: Dictionary[StringName, Color] = {Fighters.MODI: Color("ff7a1a"), Fighters.GANDHI: Color("3fb6a8"),
+	Fighters.RAHUL: Color("4f8dff"), Fighters.KEJRIWAL: Color("f2c230")}
 const STYLES: Dictionary[StringName, String] = {
 	Fighters.MODI: "Power. Slow, but every hit counts.",
 	Fighters.GANDHI: "Counter. Waits, catches, punishes.",
+	Fighters.RAHUL: "Speed. Always running in.",
+	Fighters.KEJRIWAL: "Trouble. Coughs, sits, shocks.",
 }
 ## The lathi stands above his head, so the picture has to be larger for the same face.
-const BUST_ZOOM: Dictionary[StringName, float] = {Fighters.MODI: 1.0, Fighters.GANDHI: 1.06}
+const BUST_ZOOM: Dictionary[StringName, float] = {Fighters.MODI: 1.0, Fighters.GANDHI: 1.06, Fighters.RAHUL: 1.0, Fighters.KEJRIWAL: 1.0}
 ## Out of 5, for the choice of a fighter.
 const RATINGS: Dictionary[StringName, Dictionary] = {
 	Fighters.MODI: {"Power": 5, "Speed": 2, "Reach": 3},
 	Fighters.GANDHI: {"Power": 3, "Speed": 4, "Reach": 5},
+	Fighters.RAHUL: {"Power": 3, "Speed": 5, "Reach": 2},
+	Fighters.KEJRIWAL: {"Power": 3, "Speed": 2, "Reach": 4},
 }
 
 

@@ -24,7 +24,7 @@ func _model(id: StringName, second: bool = false) -> FighterModel:
 
 
 func _fight(id: StringName) -> void:
-	sim = FightSim.new(id, Fighters.ALL[1 - Fighters.ALL.find(id)])
+	sim = FightSim.new(id, Fighters.GANDHI if id != Fighters.GANDHI else Fighters.MODI)
 	sim.phase = FightSim.Phase.FIGHT
 
 
@@ -68,7 +68,7 @@ func test_every_act_and_move_has_a_clip() -> void:
 									failures.append(name + ": broken pose")
 									return
 						if act == FighterState.Act.MOVE and phase == FightSim.Phase.FIGHT:
-							check(model.clip.name not in [&"idle", &"idle_gandhi"], name + ": only stands")
+							check(not String(model.clip.name).begins_with("idle"), name + ": only stands")
 						if model._want_floor == FighterModel.Floor.FEET:
 							check(absf(_lowest(model)) < 0.015, "%s: feet at %.3f m" % [name, _lowest(model)])
 
@@ -81,8 +81,11 @@ func test_blows_land_on_the_tick_of_the_rules() -> void:
 			for power: int in ([0, 1] if sim.defs[0].powered.has(move_id) else [0]):
 				var move: Move = sim.defs[0].move(move_id, power == 1)
 				var name: String = "%s %s%s" % [id, "power " if power else "", move.title]
-				if FighterModel.clip_of(id, move_id) == &"charkha":
+				# A counter has no blow of its own.
+				if move.counter_to > 0:
 					continue
+				# He hits before the power begins; then only the rest of the move is a powerful one.
+				var early: bool = power == 1 and move.startup + 1 < FightSim.POWER_TICK
 				var before: float = -1.0
 				for tick: int in range(1, move.length() + 1):
 					# Power begins while the move is running.
@@ -91,9 +94,9 @@ func test_blows_land_on_the_tick_of_the_rules() -> void:
 					var clip: FighterClip = model.clip
 					if move.landing and tick < FightSim.LANDING_LOCK:
 						continue
-					if tick == move.startup:
+					if tick == move.startup and not early:
 						check(model.clip_time < clip.hit, name + ": full reach too early")
-					if tick == move.startup + 1:
+					if tick == move.startup + 1 and not early:
 						check(absf(model.clip_time - clip.hit) < 0.0005, "%s: at %.3f s, hits at %.3f s" % [name, model.clip_time, clip.hit])
 						check(model._fade >= 1.0, name + ": still fading when it hits")
 					if tick == move.startup + move.active and move.active > 1:
@@ -127,11 +130,19 @@ func _pose(model: FighterModel) -> Array[Quaternion]:
 
 
 func test_a_jump_in_time_gives_the_same_pose() -> void:
+	_jump_in_time(Fighters.MODI, Fighters.GANDHI)
+
+
+func test_a_jump_in_time_gives_the_new_ones_the_same_pose() -> void:
+	_jump_in_time(Fighters.RAHUL, Fighters.KEJRIWAL)
+
+
+func _jump_in_time(one: StringName, two: StringName) -> void:
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 5
-	start(Fighters.MODI, Fighters.GANDHI, 900)
+	start(one, two, 900)
 	sim.endless_power = true
-	var jumper: Array[FighterModel] = [_model(Fighters.MODI), _model(Fighters.GANDHI)]
+	var jumper: Array[FighterModel] = [_model(one), _model(two)]
 	var acts: Dictionary[int, bool] = {}
 	var first: int = 0
 	var second: int = 0
@@ -170,9 +181,14 @@ func test_a_jump_in_time_gives_the_same_pose() -> void:
 
 
 func test_no_jerks() -> void:
-	# From one picture to the next no upper arm may turn further than a fast blow does.
-	start(Fighters.MODI, Fighters.GANDHI, 900)
-	var model: FighterModel = _model(Fighters.MODI)
+	# From one picture to the next no upper leg may turn further than a fast blow does.
+	for id: StringName in [Fighters.MODI, Fighters.RAHUL, Fighters.KEJRIWAL]:
+		_jerks_of(id)
+
+
+func _jerks_of(id: StringName) -> void:
+	start(id, Fighters.GANDHI, 900)
+	var model: FighterModel = _model(id)
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 3
 	var worst: float = 0.0
@@ -189,8 +205,8 @@ func test_no_jerks() -> void:
 			worst = arm.angle_to(last)
 			where = "%s at %.2f s" % [model.clip.name, model.clip_time]
 		last = arm
-	print("     fastest leg: %.0f degrees in one tick, %s" % [rad_to_deg(worst), where])
-	check(worst < 1.2, "leg jumps %.0f degrees in %s" % [rad_to_deg(worst), where])
+	print("     fastest leg of %s: %.0f degrees in one tick, %s" % [id, rad_to_deg(worst), where])
+	check(worst < 1.2, "leg of %s jumps %.0f degrees in %s" % [id, rad_to_deg(worst), where])
 
 
 const LIMBS: Array[StringName] = [&"LeftUpperLeg", &"RightUpperLeg", &"LeftLowerLeg", &"RightLowerLeg", &"LeftUpperArm",
@@ -210,11 +226,19 @@ func _turns(model: FighterModel, last: Array[Quaternion]) -> Array[float]:
 
 
 func test_wrong_guesses_of_the_network_do_not_pop() -> void:
+	_guess_wrong(Fighters.MODI, Fighters.GANDHI)
+
+
+func test_wrong_guesses_do_not_pop_for_the_new_ones() -> void:
+	_guess_wrong(Fighters.RAHUL, Fighters.KEJRIWAL)
+
+
+func _guess_wrong(one: StringName, two: StringName) -> void:
 	# The other's inputs arrive 6 ticks late: every picture shows a guess, corrected again and again.
 	const LATE: int = 6
-	start(Fighters.MODI, Fighters.GANDHI, 1300)
+	start(one, two, 1300)
 	sim.endless_power = true
-	var guess: FightSim = FightSim.new(Fighters.MODI, Fighters.GANDHI, true)
+	var guess: FightSim = FightSim.new(one, two, true)
 	guess.endless_power = true
 	var random: RandomNumberGenerator = RandomNumberGenerator.new()
 	random.seed = 11
@@ -224,8 +248,8 @@ func test_wrong_guesses_of_the_network_do_not_pop() -> void:
 		if i % 7 == 0:
 			hold = Vector2i(random.randi() & 511 if random.randf() < 0.6 else 0, random.randi() & 511 if random.randf() < 0.6 else 0)
 		inputs.append(hold)
-	var clean: Array[FighterModel] = [_model(Fighters.MODI), _model(Fighters.GANDHI)]
-	var late: Array[FighterModel] = [_model(Fighters.MODI), _model(Fighters.GANDHI)]
+	var clean: Array[FighterModel] = [_model(one), _model(two)]
+	var late: Array[FighterModel] = [_model(one), _model(two)]
 	var lasts: Array = [[[] as Array[Quaternion], [] as Array[Quaternion]], [[] as Array[Quaternion], [] as Array[Quaternion]]]
 	var all: Array[Array] = [[] as Array[float], [] as Array[float]]
 	var known: Array[PackedInt64Array] = []
@@ -489,7 +513,7 @@ func test_gandhi_keeps_the_stick_in_both_hands() -> void:
 func test_a_beaten_fighter_falls_loosely() -> void:
 	for id: StringName in Fighters.ALL:
 		for name: StringName in [&"fall", &"land", &"lie", &"get_up"]:
-			check(FighterClips.has(name if id == Fighters.MODI else StringName(name + "_gandhi")), "%s of %s is missing" % [name, id])
+			check(FighterClips.has(StringName(name + "_gandhi") if id == Fighters.GANDHI else name), "%s of %s is missing" % [name, id])
 		_fight(id)
 		sim.fighters[1].x = 3000
 		var model: FighterModel = _model(id)
@@ -549,6 +573,115 @@ func test_the_stick_stays_out_of_an_opponent_breast_to_breast() -> void:
 	check(gap > pair[1]._girth * 0.5, "the stick is only %.0f mm from the middle of the other" % (gap * 1000.0))
 
 
+## The special moves, the Super and the finisher of the two who came later: which things are seen in which move.
+func test_things_come_and_go() -> void:
+	const SHOWN: Array[Array] = [
+		[Fighters.RAHUL, Move.Id.SPECIAL, "potato"], [Fighters.RAHUL, Move.Id.SPECIAL_DOWN, "flames"], [Fighters.RAHUL, Move.Id.SUPER, "machine"],
+		[Fighters.KEJRIWAL, Move.Id.SPECIAL, "breath"], [Fighters.KEJRIWAL, Move.Id.SPECIAL_FORWARD, "stick"],
+		[Fighters.KEJRIWAL, Move.Id.SPECIAL_DOWN, "stick"], [Fighters.KEJRIWAL, Move.Id.SUPER, "power_switch"]]
+	for want: Array in SHOWN:
+		for face: int in [1, -1]:
+			_fight(want[0])
+			sim.fighters[0].face = face
+			var model: FighterModel = _model(want[0])
+			var thing: Node3D = model.props.get(want[2])
+			var seen: int = 0
+			for tick: int in range(1, sim.defs[0].move(want[1], false).length() + 1):
+				_put(FighterState.Act.MOVE, tick, want[1])
+				model.show_state(sim, 0, tick * FRAME, FRAME)
+				if thing.visible or (want[2] == "stick" and model.props.stick.visible):
+					seen += 1
+			check(seen > 6, "%s of %s is seen for %d ticks" % [want[2], want[0], seen])
+			for tick: int in 40:
+				_put(FighterState.Act.IDLE, tick)
+				model.show_state(sim, 0, tick * FRAME, FRAME)
+			for part: String in ["potato", "flames", "machine", "breath", "stick", "power_switch", "glint"]:
+				var left: Node3D = model.props.get(part)
+				check(left == null or not left.visible, "%s of %s stays after the move" % [part, want[0]])
+
+
+func test_nobody_borrows_the_stick_or_the_wheel() -> void:
+	for id: StringName in [Fighters.MODI, Fighters.RAHUL, Fighters.KEJRIWAL]:
+		var model: FighterModel = _model(id)
+		check(model.props.wheel == null, "%s has a Charkha" % id)
+		_fight(id)
+		for act: FighterState.Act in [FighterState.Act.IDLE, FighterState.Act.WALK, FighterState.Act.CROUCH, FighterState.Act.BLOCK, FighterState.Act.HIT, FighterState.Act.GET_UP]:
+			_put(act, 3)
+			sim.fighters[0].stun = 20
+			model.show_state(sim, 0, 0.0, FRAME)
+			check(not String(model.clip.name).ends_with("_gandhi"), "%s plays %s" % [id, model.clip.name])
+			check(model.props.stick == null or not model.props.stick.visible, "%s has a stick in %s" % [id, model.clip.name])
+
+
+## Potatoes, cough and lightning come, are the same after a jump in time, and leave.
+func test_new_shots_come_and_leave() -> void:
+	for want: Array in [[Fighters.RAHUL, FightInput.SPECIAL, 0, Move.Shot.POTATO], [Fighters.RAHUL, FightInput.SUPER, 300, Move.Shot.GOLD],
+			[Fighters.KEJRIWAL, FightInput.SPECIAL, 0, Move.Shot.COUGH], [Fighters.KEJRIWAL, FightInput.SUPER, 300, Move.Shot.BOLT]]:
+		start(want[0], Fighters.MODI, 2200)
+		sim.fighters[0].power = want[2]
+		var world: FightWorld = FightWorld.new()
+		tree.root.add_child(world)
+		_made.append(world)
+		world.setup(sim)
+		var name: String = Move.Shot.keys()[want[3]]
+		var saved: PackedInt64Array = []
+		var most: int = 0
+		var flown: int = 0
+		for tick: int in 260:
+			step(want[1] if tick < 2 else 0)
+			world.show_state(sim, FRAME)
+			most = maxi(most, world._shots.size())
+			if not sim.shots.is_empty():
+				flown += 1
+				check(world._shots.values()[0].kind == want[3], "%s looks like something else" % name)
+				check(absf(world._shots.values()[0].position.x - sim.shots[0].x / 1000.0) < 0.001, "%s is not where the rules have it" % name)
+				if flown == 8:
+					saved = sim.save()
+		check(flown > 8 and most == 1, "%s: seen for %d ticks, %d at once" % [name, flown, most])
+		for k: int in 90:
+			world.show_state(sim, FRAME)
+		check(world._shots.is_empty(), "%s does not leave" % name)
+		if saved.is_empty():
+			continue
+		sim.restore(saved)
+		for k: int in 3:
+			world.show_state(sim, FRAME)
+		check(world._shots.size() == 1, "no %s after going back in time" % name)
+
+
+func test_every_finisher_has_a_loser() -> void:
+	for id: StringName in Fighters.ALL:
+		_fight(id)
+		var pair: Array[FighterModel] = [_model(id), _model(sim.defs[1].id)]
+		sim.phase = FightSim.Phase.FINISHER
+		sim.fighters[0].act = FighterState.Act.WIN
+		sim.fighters[1].act = FighterState.Act.DIZZY
+		sim.fighters[1].face = -1
+		var clips: Array[Dictionary] = [{}, {}]
+		for tick: int in FightSim.FINISHER_TICKS:
+			sim.phase_tick = tick
+			for k: int in 2:
+				sim.fighters[k].tick = tick
+				pair[k].show_state(sim, k, tick * FRAME, FRAME)
+				clips[k][pair[k].clip.name] = true
+		equal(clips[0].keys(), [FighterLooks.of(id)["finisher"]], "finisher of %s" % id)
+		check(clips[1].size() >= 2, "the loser only shows %s when %s wins" % [clips[1].keys(), id])
+		var head: float = pair[1].skeleton.get_bone_global_pose(pair[1].skeleton.find_bone("Head")).origin.y
+		check(head < 1.25, "the loser still stands after the finisher of %s: head at %.2f m" % [id, head])
+
+
+## A dash that meets somebody stops with the shoulder, and does not run on through him.
+func test_the_dash_stops_at_the_other() -> void:
+	start(Fighters.RAHUL, Fighters.MODI, 1500)
+	var model: FighterModel = _model(Fighters.RAHUL)
+	var clips: Dictionary[StringName, bool] = {}
+	for tick: int in 50:
+		step(FightInput.SPECIAL | FightInput.RIGHT if tick < 2 else 0)
+		model.show_state(sim, 0, tick * FRAME, FRAME)
+		clips[model.clip.name] = true
+	check(clips.has(&"dash") and clips.has(&"dash_hit"), "played %s" % [clips.keys()])
+
+
 func test_missing_files_fall_back() -> void:
 	_fight(Fighters.MODI)
 	var stranger: FighterModel = _model(&"nobody")
@@ -561,6 +694,12 @@ func test_missing_files_fall_back() -> void:
 	check(old.puppet != null, "puppet without clips")
 	old.show_state(sim, 0, 0.0, FRAME)
 	check(old.puppet.position.x < 0.0, "puppet is shown")
+	for id: StringName in Fighters.ALL:
+		_fight(id)
+		var puppet: FighterModel = _model(id)
+		for move: Move.Id in sim.defs[0].moves:
+			_put(FighterState.Act.MOVE, 3, move)
+			puppet.show_state(sim, 0, 0.0, FRAME)
 
 
 func test_bone_names_are_found() -> void:

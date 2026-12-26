@@ -257,7 +257,7 @@ func _walks() -> void:
 				model.show_state(sim, 0, tick * FRAME, FRAME)
 				var now: Array[Vector3] = []
 				for side: StringName in FighterModel.SIDES:
-					now.append(model.global_transform * model.skeleton.get_bone_global_pose(model._leg[side][2]) * (SOLES[String(id) + side][1] as Vector3))
+					now.append(model.global_transform * model.skeleton.get_bone_global_pose(model._leg[side][2]) * (model._soles[side][1] as Vector3))
 				var foot: int = 0 if now[0].y < now[1].y else 1
 				if tick > 20 and before[foot].y - before[1 - foot].y < 0.0:
 					slips.append((now[foot] - before[foot]).length() * 1000.0)

@@ -26,6 +26,18 @@ const NEWS: Dictionary[int, Array] = {
 	FightSim.Event.ESCAPE: ["%s bach nikle!"],
 }
 
+## When a blow does not stop him.
+const ARMOR_WORDS: Dictionary[StringName, String] = {
+	Fighters.MODI: "56 INCH!", Fighters.GANDHI: "AHIMSA!", Fighters.RAHUL: "NAHIN RUKUNGA!", Fighters.KEJRIWAL: "DHARNA!",
+}
+## Under the finisher when nobody speaks: at first, and later.
+const FINISHER_LINES: Dictionary[StringName, Array] = {
+	Fighters.MODI: ["\"Aaj raat barah baje se... yeh HEALTH BAR valid nahi rahega!\"", "\"Aaj raat barah baje se... yeh HEALTH BAR valid nahi rahega!\""],
+	Fighters.GANDHI: ["Gandhi Ji ne ladne se mana kar diya...", "\"Maaf kar do Bapu! Ab kabhi nahi ladunga!\""],
+	Fighters.RAHUL: ["Rahul Ji ne aankh maari...", "\"Khatam! Tata! Bye bye!\""],
+	Fighters.KEJRIWAL: ["Kejriwal Ji ne muffler kas liya...", "\"Sab mile hue hain ji!\""],
+}
+
 var sim: FightSim
 var camera: Camera3D
 var names: Array[String] = []
@@ -103,7 +115,7 @@ func on_event(event: Array) -> void:
 		FightSim.Event.BLOCK:
 			_pop("ROKA!", 1 - who, UiTheme.BLUE, 0.62, Look.SHIELD)
 		FightSim.Event.ARMOR:
-			_pop("56 INCH!", who, UiTheme.YELLOW, 1.05, Look.SHIELD)
+			_pop(ARMOR_WORDS[sim.defs[who].id], who, UiTheme.YELLOW, 1.05, Look.SHIELD)
 		FightSim.Event.COUNTER:
 			_count_combo(who, 1 - who)
 			_pop("PAKDA GAYA!", 1 - who, Color("8b3fe0"), 1.35)
@@ -120,7 +132,7 @@ func on_event(event: Array) -> void:
 		FightSim.Event.FINISH_HIM:
 			_say("KHATAM KARO!", "Press SUPER for the finisher", 4.5)
 		FightSim.Event.FINISHER:
-			_say(sim.defs[who].finisher, "", 2.0)
+			_say(sim.defs[who].finisher, "", 1.5)
 		FightSim.Event.ROUND_WON:
 			if who == 2:
 				_say("DRAW", "", 1.6)
@@ -402,9 +414,7 @@ func _draw_finisher() -> void:
 	draw_rect(Rect2(0, size.y - 34 - 130, size.x, 130), Color(0, 0, 0, 0.7))
 	var best: int = 0 if sim.fighters[0].act == FighterState.Act.WIN else 1
 	var late: bool = sim.phase_tick > 100
-	var line: String = "\"Aaj raat barah baje se... yeh HEALTH BAR valid nahi rahega!\""
-	if sim.defs[best].id == Fighters.GANDHI:
-		line = "\"Maaf kar do Bapu! Ab kabhi nahi ladunga!\"" if late else "Gandhi Ji ne ladne se mana kar diya..."
+	var line: String = FINISHER_LINES[sim.defs[best].id][int(late)]
 	if _line_time > 0.0:
 		line = "\"%s\"" % _line # What is really heard comes first.
 	UiTheme.draw_comic(self, line, Vector2(size.x / 2.0, size.y - 100), 42, Color.WHITE, UiTheme.heading())

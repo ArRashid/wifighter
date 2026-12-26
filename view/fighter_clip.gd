@@ -21,7 +21,7 @@ var stride: float = 0.0
 ## Track of each bone of FighterClips.bones(), -1 without one.
 var turns: PackedInt32Array = []
 var hips: int = -1
-## How Gandhi Ji holds his stick: (time, metres from its lower end to the right fist, share of the left fist).
+## How something long is held: (time, metres from its lower end to the right fist, share of the left fist).
 var stick: PackedVector3Array = []
 
 

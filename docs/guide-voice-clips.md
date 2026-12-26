@@ -21,5 +21,5 @@ A clip that is missing stays a subtitle, so you can start with a single one.
 | Rule | Reason |
 |---|---|
 | A clip must be shorter than `room` of its moment in `MOMENTS` | Otherwise it is never chosen |
-| `modi/` and `gandhi/` are only for that fighter, `common/` for the studio | One person, one voice |
+| `modi/`, `gandhi/`, `rahul/` and `kejriwal/` are only for that fighter, `common/` for the studio | One person, one voice |
 | The preset "GitHub" leaves the clips out | The public app stays free |

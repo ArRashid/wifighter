@@ -8,7 +8,7 @@ Godot 4.8, typed GDScript, mobile renderer. Funny looks, fair rules: comedy neve
 | Folder | Holds |
 |---|---|
 | `sim/` | The rules. Whole numbers only, no nodes. `fighters.gd` has all balance numbers |
-| `view/` | 3D picture of the state: fighters (`fighter_model.gd`, clips, props, `fighter_face.gd` expressions, `fighter_shape.gd` cloth, `fighter_paint.gd` second colour), Dandi crowd (`crowd_view.gd`), news studio (`studio*.gd`), shots, camera. `puppet.gd` is only the fallback |
+| `view/` | 3D picture of the state: fighters (`fighter_model.gd`, clips, props, `fighter_face.gd` expressions, `fighter_shape.gd` cloth, `fighter_paint.gd` second colour, `fighter_looks.gd` what differs per fighter), Dandi crowd (`crowd_view.gd`), news studio (`studio*.gd`), shots, camera. `puppet.gd` is only the fallback |
 | `match/` | Fight scene, keyboard and gamepad, practice opponent, computer opponent (`computer.gd`, difficulty in `SKILLS`), sounds and meme voices (`voices.gd`, `sound_settings.gd`) |
 | `network/`, `qr/` | Friend battle: discovery, connection (`friend_link.gd`), rollback (`net_match.gd`), version check; QR code. Adapted from Nearfire |
 | `update/` | Updates from GitHub, only in the preset "GitHub" (feature `updater`) |
@@ -43,7 +43,7 @@ flowchart LR
 | Play | `godot --path .` |
 | Pictures of every move | `godot --path . --script tools/take_pictures.gd -- <folder>` |
 | Pictures of every screen | `godot --path . --script tools/screen_pictures.gd -- <folder> menu`, also `fight`, `friend` |
-| New pictures of the fighters | `tools/make_portraits.gd`, then `tools/make_portraits.py` |
+| New pictures of the fighters | `tools/make_portraits.gd -- <folder> [fighter]`, then `tools/make_portraits.py` |
 | Who says what in whole matches | `godot --headless --path . --script tools/voice_timeline.gd -- 24 timeline.json` |
 | Build the private APK, with recordings | `godot --headless --path . --export-debug Private build/WiFighter-debug.apk` |
 | Build the public APK | `pwsh tools/build_release.ps1`; publishing: `docs/runbook-wifighter-release.md` |
@@ -73,4 +73,5 @@ Keys: player 1 WASD, J punch, K kick, L special, I grab, O super. Player 2 arrow
 3. ✅ Friend battle over Wi-Fi with rollback (tested between two programs on a PC, not yet on phones)
 4. ✅ Real 3D characters and news studio
 5. ✅ Meme clips in each fighter's own voice, finishers, new screens (version 1.0; not yet heard or tried on phones by us)
-6. Open: kurta of Modi Ji (needs a new skirt mesh), then tournament, more fighters and stages
+6. ✅ Rahul Ji and Kejriwal Ji (version 1.1; own models, not yet tried on phones by us)
+7. Open: kurta of Modi Ji (needs a new skirt mesh), then tournament, more stages

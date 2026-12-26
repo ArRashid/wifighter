@@ -19,7 +19,10 @@ func _init(role: String, mirrored: bool) -> void:
 	var column: VBoxContainer = UiTheme.column(10)
 	add_child(column)
 	column.add_child(UiTheme.label(role.to_upper(), 30, UiTheme.SOFT))
-	var row: HBoxContainer = UiTheme.row(14)
+	var row: GridContainer = GridContainer.new()
+	row.columns = 2
+	row.add_theme_constant_override("h_separation", 14)
+	row.add_theme_constant_override("v_separation", 10)
 	column.add_child(row)
 	for id: StringName in Fighters.ALL:
 		var face: FaceButton = FaceButton.new(id, mirrored)
@@ -57,7 +60,7 @@ class FaceButton extends Button:
 	func _init(id: StringName, mirrored: bool) -> void:
 		_id = id
 		_mirrored = mirrored
-		custom_minimum_size = Vector2(124, 124)
+		custom_minimum_size = Vector2(110, 110)
 		tooltip_text = Fighters.get_def(id).title
 		for style: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(style, StyleBoxEmpty.new())

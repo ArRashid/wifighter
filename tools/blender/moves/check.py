@@ -3,14 +3,15 @@ import numpy as np
 import motion as m
 
 ENDS = {"low_punch": "crouch", "low_kick": "crouch", "crouch_down": "crouch", "air_punch": "jump", "air_kick": "jump"}
-FREE = ("fall", "get_up", "lie", "land", "air_punch", "air_kick", "jump", "held", "held_grab", "pray", "sorry", "landing_up")
+FREE = ("fall", "get_up", "lie", "land", "air_punch", "air_kick", "jump", "held", "held_grab", "pray", "sorry", "landing_up", "escape_up")
 SPEED = {"walk_forward": -0.044, "walk_back": 0.034, "walk_forward_gandhi": -0.048, "walk_back_gandhi": 0.041}
 # Runs until this frame, then stands.
-RUNS = {"jhappi": (31, -0.095)}
+RUNS = {"jhappi": (31, -0.095), "dash": (25, -0.092), "jhaadu": (22, -0.014)}
 
 
 for _name in ("low_punch", "low_kick"):
     ENDS[_name + "_gandhi"] = "crouch_gandhi"
+FREE += tuple(n + "_kejriwal" for n in ("land", "lie", "get_up"))
 FREE += tuple(n + "_gandhi" for n in ("get_up", "fall", "land", "lie", "air_punch", "air_kick", "jump"))
 
 

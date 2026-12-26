@@ -95,21 +95,24 @@ func test_goes_on_after_being_thrown() -> void:
 		check(presses > 20, "seed %d: only %d ticks of input in 8 seconds" % [seed_, presses])
 
 
-## Equal levels: neither fighter may be the better choice. Measured over 1200 matches it is
-## about 50 %; the wide limits here only allow for the luck of fewer matches.
-func test_both_fighters_win_about_equally() -> void:
-	const MATCHES: int = 40
-	for level: Computer.Level in Computer.SKILLS:
-		var gandhi: int = 0
-		for k: int in MATCHES:
-			var swap: bool = k % 2 == 1
-			sim = FightSim.new(Fighters.ALL[int(swap)], Fighters.ALL[int(not swap)])
-			var players: Array[Computer] = [Computer.new(level, 0, k * 2 + 501), Computer.new(level, 1, k * 2 + 502)]
-			while sim.phase != FightSim.Phase.MATCH_END and sim.tick < 40000:
-				sim.step(players[0].input(sim), players[1].input(sim))
-			gandhi += int(sim.winner == (0 if swap else 1))
-		print("     %s: Gandhi Ji wins %d of %d" % [Computer.NAMES[level], gandhi, MATCHES])
-		check(gandhi >= 11 and gandhi <= 29, "%s: Gandhi Ji wins %d of %d" % [Computer.NAMES[level], gandhi, MATCHES])
+## Equal levels: no fighter may be the better choice. Measured over 72 matches each pairing is
+## between 40 and 60 %; the wide limits here only allow for the luck of fewer matches.
+func test_all_fighters_win_about_equally() -> void:
+	const MATCHES: int = 24
+	for i: int in Fighters.ALL.size():
+		for j: int in range(i + 1, Fighters.ALL.size()):
+			var won: int = 0
+			for k: int in MATCHES:
+				var swap: bool = k % 2 == 1
+				var level: Computer.Level = (k / 2 % 3) as Computer.Level
+				sim = FightSim.new(Fighters.ALL[j if swap else i], Fighters.ALL[i if swap else j])
+				var players: Array[Computer] = [Computer.new(level, 0, k * 2 + 501), Computer.new(level, 1, k * 2 + 502)]
+				while sim.phase != FightSim.Phase.MATCH_END and sim.tick < 40000:
+					sim.step(players[0].input(sim), players[1].input(sim))
+				won += int(sim.winner == int(swap))
+			var pair: String = "%s wins %d of %d against %s" % [Fighters.ALL[i], won, MATCHES, Fighters.ALL[j]]
+			print("     " + pair)
+			check(won >= 6 and won <= 18, pair)
 
 
 ## Unblockable and long: whoever watches must have the time to jump away or hit first.

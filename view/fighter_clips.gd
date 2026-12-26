@@ -11,7 +11,7 @@ const STANDIN_2: String = "res://assets/characters/standin_ual2.glb"
 const RATE: float = 60.0
 ## A foot that stands flat in the clips points down this far in radians, because rest poses hold it level.
 const FLAT: float = 0.536
-## His own version `<name>_gandhi` repeats like the common clip.
+## His own version `<name>_<id>` repeats like the common clip.
 const LOOPS: Array[StringName] = [
 	&"idle", &"walk_forward", &"walk_back", &"crouch", &"block", &"block_low", &"dizzy", &"lie",
 	&"held", &"pray", &"sorry", &"talk", &"charkha",
@@ -26,6 +26,9 @@ const INSTEAD: Dictionary[StringName, StringName] = {
 	&"lathi": &"low_kick", &"dandi": &"punch_2", &"landing_up": &"jump_start", &"landing_down": &"jump_land",
 	&"hug_squeeze": &"grab", &"sorry": &"dizzy", &"held": &"dizzy", &"lie": &"fall", &"land": &"lie", &"jump_start": &"crouch",
 	&"jump": &"idle", &"win_modi": &"talk", &"win_gandhi": &"pray", &"intro_modi": &"idle", &"intro_gandhi": &"idle_gandhi",
+	&"aloo": &"mic_drop", &"dash": &"jhappi", &"dash_hit": &"chest", &"escape_up": &"landing_up", &"machine": &"mic_drop", &"wink": &"talk",
+	&"cough": &"mic_drop", &"jhaadu": &"low_kick", &"dharna": &"chest", &"bijli": &"mic_drop", &"sab_mile": &"talk",
+	&"win_rahul": &"win_modi", &"win_kejriwal": &"win_modi",
 }
 ## Name -> file, clip in it, first and last frame (-1: all of it), then for attacks `hit` and
 ## `hold`, both counted like the clip. `kick`: a leg is put to this height, as the library has no
@@ -166,7 +169,7 @@ static func _make(name: StringName, animation: Animation, entry: Dictionary) -> 
 	clip.first = entry.get("first", 0) / RATE
 	var last: float = entry.get("last", -1) / RATE
 	clip.length = (animation.length if last < 0.0 else minf(last, animation.length)) - clip.first
-	clip.loop = StringName(String(name).trim_suffix("_gandhi")) in LOOPS
+	clip.loop = _common(name) in LOOPS
 	clip.back = entry.get("back", false)
 	clip.still = entry.get("still", false)
 	clip.kick = entry.get("kick", 0.0)
@@ -187,6 +190,14 @@ static func _make(name: StringName, animation: Animation, entry: Dictionary) -> 
 		clip.peak = _find_peak(clip, bones)
 	_clips[name] = clip
 	return clip
+
+
+## `idle` for `idle_gandhi` and for `idle`.
+static func _common(name: StringName) -> StringName:
+	for id: StringName in Fighters.ALL:
+		if String(name).ends_with("_" + id):
+			return StringName(String(name).trim_suffix("_" + id))
+	return name
 
 
 static func _find_peak(clip: FighterClip, bones: Array[StringName]) -> float:

@@ -3,7 +3,8 @@ Usage: uv run --no-project --with pillow python -I tools/make_portraits.py <raw 
 import sys
 from PIL import Image, ImageFilter
 raw, out = sys.argv[1:3]
-HEADS = {"modi": (211, 308, 491, 588), "gandhi": (199, 325, 479, 605)}
+HEADS = {"modi": (211, 308, 491, 588), "gandhi": (199, 325, 479, 605),
+         "rahul": (157, 268, 447, 558), "kejriwal": (205, 330, 495, 620)}
 
 def outlined(im, white, dark):
     pad = white + dark + 2

@@ -17,8 +17,10 @@ func _ready() -> void:
 		_add_player([left, right][i], i)
 	var mine: VBoxContainer = [left, right][link.me]
 	var other: VBoxContainer = [left, right][1 - link.me]
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	var row: GridContainer = GridContainer.new()
+	row.columns = 2
+	row.add_theme_constant_override("h_separation", 14)
+	row.add_theme_constant_override("v_separation", 10)
 	mine.add_child(row)
 	for id: StringName in Fighters.ALL:
 		var choice: GameButton = UiTheme.button(Fighters.get_def(id).title, link.choose.bind(id))
