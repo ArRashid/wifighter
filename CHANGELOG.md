@@ -2,6 +2,7 @@
 
 | Version | Changes |
 |---|---|
+| 1.5.2 | Disclaimer at the first start and in the settings. Plays with 1.5.1 |
 | 1.5.1 | Friend battles survive a lost Wi-Fi: the fight waits up to 60 seconds and goes on by itself. Every match starts with empty power bars; Mamata Ji has a little more health. Friend battles need this version on both phones |
 | 1.5.0 | Every fighter has three own bars: each fills by its own nature and opens one power in its strong version. A used bar turns grey and its power is locked until it is full again. All three full or grey: Super. The fan crowd of Modi Ji is now the power of the Hate bar. Friend battles need this version on both phones |
 | 1.4.0 | Three small bars below the health: anger starts a rage, power makes the held Special strong, aura is the Super; every fighter fills them at an own speed. Friend battles need this version on both phones |

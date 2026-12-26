@@ -1,0 +1,65 @@
+# Only for the private repository, see build_online.ps1: the app with all voices.
+name: Private app
+
+on: [push]
+
+permissions:
+  contents: read
+
+env:
+  GODOT: https://github.com/godotengine/godot/releases/download/4.8-stable
+  GODOT_SHA256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+  TEMPLATES_SHA256: b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get Godot and its export templates
+        run: |
+          curl -sSfL "$GODOT/Godot_v4.8-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          curl -sSfL "$GODOT/Godot_v4.8-stable_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          echo "$GODOT_SHA256  $RUNNER_TEMP/godot.zip" | sha256sum -c
+          echo "$TEMPLATES_SHA256  $RUNNER_TEMP/templates.tpz" | sha256sum -c
+          mkdir -p "$HOME/bin" "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64" "$HOME/bin/godot"
+          unzip -q "$RUNNER_TEMP/templates.tpz" -d "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/templates" "$HOME/.local/share/godot/export_templates/4.8.stable"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME_17_X64" > "$HOME/.config/godot/editor_settings-4.8.tres"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+      - name: Build the app
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PRIVATE_KEYSTORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/private.keystore"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
+          mkdir -p build
+          godot --headless --path . --import > /dev/null 2>&1 || true
+          godot --headless --path . --import > /dev/null 2>&1
+          godot --headless --path . --export-debug Private build/WiFighter.apk 2>&1 | tee export.txt
+          rm "$GODOT_ANDROID_KEYSTORE_DEBUG_PATH"
+          ! grep -q "SCRIPT ERROR" export.txt
+          clips=$(git ls-files 'assets/audio/memes/game/*.ogg' | wc -l)
+          inside=$(unzip -l build/WiFighter.apk | grep -c "assets/audio/memes/game/.*\.import" || true)
+          echo "$clips clips, $inside in the app"
+          unzip -l build/WiFighter.apk | grep -q "assets/audio/memes/game/updates.json"
+          [ "$clips" -gt 0 ] && [ "$clips" = "$inside" ]
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs build/WiFighter.apk
+          sha256sum build/WiFighter.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: WiFighter
+          path: build/WiFighter.apk
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

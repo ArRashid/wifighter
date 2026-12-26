@@ -2,7 +2,8 @@ class_name Updater
 extends Node
 ## Finds the newest release on GitHub, downloads it when the player asks, checks it and hands it
 ## to Android. Android asks the player once more, and only takes an app signed with the same key.
-## Only in builds with the feature "updater": the private version with recordings has none.
+## Only in builds with the feature "updater". The version with recordings cannot do that, because
+## they are not public: it only reads the newest version number and opens the folder with the app.
 
 signal changed
 
@@ -10,6 +11,8 @@ enum State { IDLE, CHECKING, CURRENT, AVAILABLE, DOWNLOADING, TESTING, READY, FA
 
 const FOLDER: String = "user://update"
 const FILE: String = FOLDER + "/wifighter.apk"
+## {"check": address of {"version", "notes"}, "folder": page with the app}; only lies beside the recordings.
+const FOLDER_FILE: String = "res://assets/audio/memes/game/updates.json"
 const DAY: int = 24 * 60 * 60
 const CHUNK: int = 4 * 1024 * 1024
 ## Fixed Android value: the installer may read the file.
@@ -25,6 +28,8 @@ var problem: String = ""
 static var pretend: bool = false
 
 static var _shared: Updater
+## What FOLDER_FILE says; empty in the public version.
+static var by_folder: Dictionary = _read_folder()
 
 var _by_hand: bool = false
 var _question: HTTPRequest = HTTPRequest.new()
@@ -40,7 +45,14 @@ static func shared(tree: SceneTree) -> Updater:
 
 
 static func is_offered() -> bool:
-	return pretend or OS.has_feature("updater")
+	return pretend or OS.has_feature("updater") or not by_folder.is_empty()
+
+
+static func _read_folder() -> Dictionary:
+	if not OS.has_feature("android") or not FileAccess.file_exists(FOLDER_FILE):
+		return {}
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(FOLDER_FILE))
+	return data if data is Dictionary and data.has_all(["check", "folder"]) else {}
 
 
 static func own_version() -> String:
@@ -69,7 +81,7 @@ func check(by_hand: bool) -> void:
 		return
 	_by_hand = by_hand
 	_set_state(State.CHECKING)
-	if _question.request(ReleaseInfo.api_address(), [NAME, "Accept: application/vnd.github+json"]) != OK:
+	if _question.request(by_folder.get("check", ReleaseInfo.api_address()), [NAME, "Accept: application/vnd.github+json"]) != OK:
 		_fail("GitHub cannot be reached.")
 
 
@@ -89,12 +101,18 @@ func take_answer(code: int, text: String) -> void:
 		return
 	PlaySettings.last_update_check = int(Time.get_unix_time_from_system())
 	PlaySettings.save()
-	release = ReleaseInfo.parse(text) if code == 200 else null
+	release = null
+	if code == 200:
+		release = ReleaseInfo.parse_number(text) if by_folder else ReleaseInfo.parse(text)
 	_set_state(State.AVAILABLE if release and release.is_newer_than(own_version()) else State.CURRENT)
 
 
 func download() -> void:
 	if state != State.AVAILABLE and (state != State.FAILED or release == null):
+		return
+	if by_folder:
+		if OS.shell_open(str(by_folder["folder"])) != OK:
+			_fail("The folder could not be opened.")
 		return
 	_remove_file()
 	DirAccess.make_dir_recursive_absolute(FOLDER)

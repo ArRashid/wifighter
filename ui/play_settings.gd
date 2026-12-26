@@ -23,6 +23,8 @@ static var places: Dictionary[int, Vector2] = {}
 ## Button of the gamepad -> bit of FightInput
 static var pad: Dictionary[int, int] = PlayerKeys.PAD.duplicate()
 static var look_for_updates: bool = true
+## The player agreed to DisclaimerPanel.
+static var disclaimer_read: bool = false
 ## Seconds since 1970; asks GitHub once a day.
 static var last_update_check: int = 0
 ## Tests must not change what the player saved.
@@ -50,6 +52,7 @@ static func load_once() -> void:
 	if not pad.values().has(FightInput.BLOCK): # Saved before there was a Block button.
 		pad[PlayerKeys.RIGHT_TRIGGER] = FightInput.BLOCK
 	look_for_updates = bool(file.get_value("update", "look", true))
+	disclaimer_read = bool(file.get_value("play", "disclaimer_read", false))
 	last_update_check = int(file.get_value("update", "last_check", 0))
 
 
@@ -75,6 +78,7 @@ static func save() -> void:
 	file.set_value("play", "stick_follows", stick_follows)
 	file.set_value("play", "places", Dictionary(places))
 	file.set_value("play", "pad", Dictionary(pad))
+	file.set_value("play", "disclaimer_read", disclaimer_read)
 	file.set_value("update", "look", look_for_updates)
 	file.set_value("update", "last_check", last_update_check)
 	if file.save(FILE) != OK:

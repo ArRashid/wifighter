@@ -70,7 +70,7 @@ func _refresh() -> void:
 		Updater.State.IDLE: ["", "Check now"],
 		Updater.State.CHECKING: ["Asking GitHub...", "Check now"],
 		Updater.State.CURRENT: ["You have the newest version, %s." % Updater.own_version(), "Check again"],
-		Updater.State.AVAILABLE: ["", "Download"],
+		Updater.State.AVAILABLE: ["", "Open folder" if Updater.by_folder else "Download"],
 		Updater.State.DOWNLOADING: ["Downloading...", "Stop"],
 		Updater.State.TESTING: ["Checking the file...", "Install"],
 		Updater.State.READY: ["Ready. Android asks before it installs. Your settings stay.", "Install"],
@@ -80,6 +80,8 @@ func _refresh() -> void:
 	_main.text = texts[_updater.state][1]
 	if _updater.state == Updater.State.AVAILABLE:
 		_status.text = "Version %s is here (%d MB). You have %s." % [release.version, _megabytes(), Updater.own_version()]
+		if Updater.by_folder:
+			_status.text = "Version %s is here. You have %s. Download it from the folder and open it; your level stays. Do not remove this one first." % [release.version, Updater.own_version()]
 	elif _updater.state == Updater.State.READY and _updater.problem:
 		_status.text = _updater.problem
 	_main.disabled = _updater.state in [Updater.State.CHECKING, Updater.State.TESTING]

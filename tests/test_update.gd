@@ -44,6 +44,25 @@ func test_refuses_anything_else() -> void:
 		check(ReleaseInfo.parse(text) == null, "refuses " + text.left(200))
 
 
+## The version with recordings: a number, and a folder to open.
+func test_number_and_folder() -> void:
+	for text: String in ["", "[]", "{}", "<html>", '{"version": "9.1"}', '{"version": 9}']:
+		check(ReleaseInfo.parse_number(text) == null, "refuses " + text)
+	var updater: Updater = _updater()
+	Updater.by_folder = {"check": "https://example.com", "folder": "https://example.com"}
+	check(Updater.is_offered(), "offered")
+	updater.take_answer(200, '{"version": "%s"}' % Updater.own_version())
+	equal(updater.state, Updater.State.CURRENT, "same version")
+	updater.take_answer(200, '{"version": "9.1.0", "notes": "News"}')
+	equal(updater.state, Updater.State.AVAILABLE, "newer")
+	var panel: UpdatePanel = UpdatePanel.new(updater)
+	tree.root.add_child(panel)
+	check(panel._main.text == "Open folder" and panel._status.text.contains("9.1.0") and panel._notes.text == "News", "says it")
+	panel.free()
+	Updater.by_folder = {}
+	updater.take_answer(404, "")
+
+
 func test_compares_versions_as_numbers() -> void:
 	var info: ReleaseInfo = ReleaseInfo.new()
 	for row: Array in [["0.12.1", "0.12.0", true], ["0.12.0", "0.12.0", false], ["0.9.9", "0.12.0", false],

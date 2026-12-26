@@ -4,7 +4,7 @@ config_version=5
 
 config/name="WiFighter"
 config/description="Connect karo. Phir thoko. Indian meme fighting game for friends on the same Wi-Fi."
-config/version="1.5.1"
+config/version="1.5.2"
 run/main_scene="res://ui/menu.tscn"
 config/quit_on_go_back=false
 config/icon="res://assets/brand/icon.png"

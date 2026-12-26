@@ -23,6 +23,7 @@ func _init(check_updates: Callable = Callable()) -> void:
 			now.custom_minimum_size.y = 52
 			now.font_size = 28
 			row.add_child(now)
+	_line("About").add_child(_wide_button("Disclaimer", func() -> void: open_above(DisclaimerPanel.new())))
 	content.add_child(UiTheme.button("Done", close, true))
 
 

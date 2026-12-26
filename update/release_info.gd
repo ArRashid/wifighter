@@ -46,6 +46,18 @@ static func parse(text: String) -> ReleaseInfo:
 	return info
 
 
+## Only a number and a few words, for the version that is not on GitHub.
+static func parse_number(text: String) -> ReleaseInfo:
+	var json: JSON = JSON.new() # parse_string() would log an error for every bad answer.
+	var data: Variant = json.data if json.parse(text) == OK else null
+	if not data is Dictionary:
+		return null
+	var info: ReleaseInfo = ReleaseInfo.new()
+	info.version = str(data.get("version", ""))
+	info.notes = str(data.get("notes", "")).left(MAX_NOTES)
+	return null if numbers_of(info.version).is_empty() else info
+
+
 ## 1.0.2 becomes [1, 0, 2]. Anything else gives nothing.
 static func numbers_of(text: String) -> PackedInt32Array:
 	var parts: PackedStringArray = text.split(".")

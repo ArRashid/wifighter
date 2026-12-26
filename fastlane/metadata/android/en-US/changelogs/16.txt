@@ -1,0 +1,3 @@
+- Disclaimer at the first start and in the settings
+
+Friend battles work with 1.5.1.

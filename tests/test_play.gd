@@ -142,10 +142,27 @@ func test_result_with_achievements_fits() -> void:
 	card.free()
 
 
+func test_disclaimer_comes_until_the_player_agrees() -> void:
+	PlaySettings.remember = false
+	PlaySettings.disclaimer_read = false
+	var menu: Menu = (load(Menu.SCENE) as PackedScene).instantiate()
+	tree.root.add_child(menu)
+	await tree.process_frame
+	check(menu.dialog == null, "not in tests and pictures")
+	menu.open_dialog(DisclaimerPanel.new())
+	menu.dialog.go_back()
+	check(not PlaySettings.disclaimer_read, "back is no yes")
+	menu.open_dialog(DisclaimerPanel.new())
+	(menu.dialog as DisclaimerPanel)._agree()
+	check(PlaySettings.disclaimer_read and menu.dialog == null, "agreed")
+	PlaySettings.disclaimer_read = false
+	menu.free()
+
+
 func test_dialogs_fit_the_screen() -> void:
 	PlaySettings.remember = false
 	tree.root.size = Vector2i(1280, 720)
-	for dialog: Dialog in [SettingsPanel.new(), MovesPanel.new(), ControlsPanel.new(), PadEditor.new(), ProfilePanel.new(), TrainingPanel.new(Callable(), Callable()), TournamentPanel.new()] as Array[Dialog]:
+	for dialog: Dialog in [SettingsPanel.new(), DisclaimerPanel.new(), MovesPanel.new(), ControlsPanel.new(), PadEditor.new(), ProfilePanel.new(), TrainingPanel.new(Callable(), Callable()), TournamentPanel.new()] as Array[Dialog]:
 		tree.root.add_child(dialog)
 		await tree.process_frame
 		await tree.process_frame

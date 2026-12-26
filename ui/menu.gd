@@ -73,6 +73,8 @@ func show_page(next: MenuPage) -> void:
 
 func show_home() -> void:
 	show_page(MenuHome.new())
+	if not PlaySettings.disclaimer_read and PlaySettings.remember and dialog == null:
+		open_dialog(DisclaimerPanel.new())
 
 
 func choose_fighters(mode: MatchSetup.Mode) -> void:

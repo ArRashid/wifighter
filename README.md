@@ -69,4 +69,11 @@ The first two are the same file, so you can change between them freely. Friend b
 | Code | [GPL-3.0-or-later](LICENSE) |
 | Models, pictures, sounds, letters | CC0, CC BY, OGA-BY and OFL: [assets/CREDITS.md](assets/CREDITS.md) |
 
-A parody made for fun. It is not connected to, or approved by, any person, party, film or TV channel. The lines are jokes and quotes in subtitles; no real person's voice is in it.
+A parody made for fun. It is not connected to, or approved by, any person, party, film or TV channel. The lines are jokes and quotes in subtitles; no real person's voice is in this open edition.
+
+## Two editions
+
+| Edition | Voices | For whom |
+|---|---|---|
+| Open: this repository | Subtitles, grunts, effects | Everyone |
+| Closed | Voice clips, not part of this repository | Only people with permission, see the [website](https://arrashid.github.io/wifighter/#editions) |

@@ -3,6 +3,16 @@
 1v1 fighting game with Indian meme characters, for friends on the same Wi-Fi. Open source (GPL-3.0): https://github.com/ArRashid/wifighter
 Godot 4.8, typed GDScript, mobile renderer. Funny looks, fair rules: comedy never decides a fight.
 
+## Two editions, always both, same version (user rule)
+
+| | Open | Closed |
+|---|---|---|
+| Preset, app ID | "GitHub", `io.github.arrashid.wifighter` | "Private", `com.wifighter.game` |
+| Recordings | Never | All, `assets/audio/memes/` |
+| Built by | Tag, public repository | `tools/build_online.ps1`, repository `wifighter-private`, never public |
+| Google Drive folder | `WiFighter Open`: anyone with the link | `WiFighter`: only people with permission |
+| Updates | From GitHub in the game | Message in the game opens the Drive folder |
+
 ## Structure
 
 | Folder | Holds |
@@ -12,7 +22,7 @@ Godot 4.8, typed GDScript, mobile renderer. Funny looks, fair rules: comedy neve
 | `match/` | Fight scene, `profile.gd` (level, achievements, skill; never changes a fight), keyboard and gamepad (`player_keys.gd`, `stick_reader.gd`, `input_latch.gd` for quick taps, `haptics.gd`), practice opponent, computer opponent (`computer.gd`, difficulty in `SKILLS`), sounds and meme voices (`voices.gd`, `sound_settings.gd`) |
 | `network/`, `qr/` | Friend battle: discovery, connection (`friend_link.gd`), staying on the Wi-Fi (`wifi_link.gd`), rollback (`net_match.gd`), version check; QR code. Adapted from Nearfire |
 | `update/` | Updates from GitHub, only in the preset "GitHub" (feature `updater`) |
-| `ui/` | Look of everything (`ui_theme.gd`, `game_button.gd`, `dialog.gd`), logo (`logo.gd`, picture from `tools/build_logo.py`), signs on buttons (`sign.gd`), `lesson.gd` (Learn to Fight), profile (`profile_*.gd`, `progress_strip.gd`), menu pages (`menu_*.gd`) over a living studio (`menu_stage.gd`), VS card, screen wipe, friend battle screens (`friend_*.gd`), bars and ticker (`hud.gd`), touch buttons (`touch_pad.gd`, `pad_editor.gd`, `controls_panel.gd`), gamepad in menus (`pad_focus.gd`), pause, result, settings, move list, practice tools |
+| `ui/` | Look of everything (`ui_theme.gd`, `game_button.gd`, `dialog.gd`), logo (`logo.gd`, picture from `tools/build_logo.py`), signs on buttons (`sign.gd`), `disclaimer_panel.gd` (first start and settings), `lesson.gd` (Learn to Fight), profile (`profile_*.gd`, `progress_strip.gd`), menu pages (`menu_*.gd`) over a living studio (`menu_stage.gd`), VS card, screen wipe, friend battle screens (`friend_*.gd`), bars and ticker (`hud.gd`), touch buttons (`touch_pad.gd`, `pad_editor.gd`, `controls_panel.gd`), gamepad in menus (`pad_focus.gd`), pause, result, settings, move list, practice tools |
 | `assets/` | Characters and moves, studio (build scripts in `studio/build/`), fonts, sounds, `CREDITS.md`. `audio/memes/` is private and ignored by git |
 | `website/`, `fastlane/`, `.github/`, `docs/` | Page, store texts and pictures, checks and releases, guides |
 | `tests/`, `tools/` | Tests; checks, pictures, icon |
@@ -52,6 +62,7 @@ flowchart LR
 | New pictures of the fighters | `tools/make_portraits.gd -- <folder> [fighter]`, then `tools/make_portraits.py` |
 | Who says what in whole matches | `godot --headless --path . --script tools/voice_timeline.gd -- 24 timeline.json` |
 | Build the private APK, with recordings | `godot --headless --path . --export-debug Private build/WiFighter-debug.apk` |
+| Build the version with all voices online | `pwsh tools/build_online.ps1`: private repository `wifighter-private`, never public; result in `build/`. After the upload to Drive `-Announce` tells the installed apps (`updates.json` beside the recordings) |
 | Build the public APK | `pwsh tools/build_release.ps1`; publishing: `docs/runbook-wifighter-release.md` |
 | Test friend battle on a bad line | `NET_FIGHTS=40`, then `pwsh tools/run_checks.ps1 -Only test_net_match` |
 | Draw logo and app icons | `uv run --no-project --with pillow python tools/build_logo.py` |
