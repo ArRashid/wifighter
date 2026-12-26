@@ -32,7 +32,7 @@ flowchart LR
 
 | # | Step | Result |
 |---|---|---|
-| 1 | Raise `config/version` in `project.godot`, and `version/name` and `version/code` in both presets of `export_presets.cfg` | `build_release.ps1` accepts it |
+| 1 | Raise `config/version` in `project.godot`, and `version/name` and `version/code` in both presets of `export_presets.cfg`; the code must be higher than in the last release | `build_release.ps1` accepts it |
 | 2 | Write `fastlane/metadata/android/en-US/changelogs/<code>.txt` and a row in `CHANGELOG.md` | Text of the release |
 | 3 | `pwsh tools/run_checks.ps1` | `0 failed` everywhere |
 | 4 | `pwsh tools/build_release.ps1`, then try the app on a phone | `Built .../WiFighter-<version>.apk` |
@@ -59,4 +59,9 @@ flowchart LR
 | Android: "App not installed" | An app with the same ID but another key is installed: remove it first |
 | The game finds no update | The tag must be `v1.2.3`, the file `WiFighter-1.2.3.apk`, and the release no draft or pre-release |
 | Key or password missing | The two secrets are not set |
+| "Wrong key" | Another key signed the app. Use the release key; never change `$releaseCertificate` in `build_release.ps1` to get past this |
+| "version/code ... must be higher" or "changelogs/... is missing" | Step 1 or 2 was forgotten |
+| "The release tags cannot be read" or "Tag ... cannot be read" | No connection to GitHub, or `git fetch --tags origin` is needed |
+| "Import failed" or "Export failed" | Godot printed `ERROR:`; the lines are in the log. Repair the cause. Only a line proven harmless belongs in `$harmless` in `build_release.ps1` |
+| A tag failed before "Publish" | Nothing is public. Delete the tag (`git push origin :v<version>`, `git tag -d v<version>`), repair, tag again |
 | "Recordings are in the app" | A clip is outside `assets/audio/memes/`, or the wrong preset was used |
