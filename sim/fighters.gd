@@ -189,6 +189,7 @@ static func _mamata() -> FighterDef:
 	def.add_bar("Khela", PowerBar.Source.KICK, Move.Id.SPECIAL, 100)
 	def.add_bar("Raftaar", PowerBar.Source.CHARGE, Move.Id.SPECIAL_FORWARD, 100)
 	def.finisher = "HAMBA! RAMBA!"
+	def.health = 1030
 	def.walk = 52
 	def.walk_back = 41
 	def.half_width = 250

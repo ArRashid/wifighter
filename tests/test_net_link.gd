@@ -158,8 +158,147 @@ func test_wifi_drops_and_comes_back() -> void:
 	check(pair[0].current.sim.tick > tick + 30 and pair[1].current.sim.tick > tick + 30, "goes on")
 	equal(_why.size(), 0, "nobody gave up")
 	proxy.cut = true
-	await _play_for(pair, NetConfig.LOST_AFTER + 1.0)
+	for link: FriendLink in pair:
+		link._silence = NetConfig.LOST_AFTER - 1.0
+	await _play_for(pair, 2.0)
 	equal(_why, ["The connection to Ann was lost.", "The connection to Host was lost."] as Array[String], "both are told")
+
+
+## Fights, does `harm`, waits, and looks whether the same fight goes on without anybody touching it.
+func _survives(what: String, seconds: float, harm: Callable, heal: Callable) -> void:
+	var proxy: NetProxy = _add(NetProxy.new())
+	proxy.open(PORT + 2, PORT, 2.0, 2.0, 0.0)
+	var pair: Array[FriendLink] = await _pair(PORT + 2)
+	await _start(pair)
+	for link: FriendLink in pair:
+		_listen(link)
+	await _play_for(pair, 1.0)
+	harm.call(proxy, pair)
+	await _play_for(pair, seconds)
+	heal.call(proxy, pair)
+	var tick: int = pair[0].current.sim.tick if pair[0].current != null else 0
+	await _play_for(pair, 7.0)
+	equal(_why.size(), 0, "%s: nobody gave up" % what)
+	if _why.is_empty():
+		check(pair[0].current.sim.tick > tick + 60 and pair[1].current.sim.tick > tick + 60, "%s: goes on" % what)
+		check(not pair[0].current.broken and not pair[1].current.broken, "%s: the same fight" % what)
+
+
+func test_long_gap_in_a_fight() -> void:
+	await _survives("gap", 14.0, func(proxy: NetProxy, _pair_: Array[FriendLink]) -> void: proxy.cut = true,
+		func(proxy: NetProxy, _pair_: Array[FriendLink]) -> void: proxy.cut = false)
+
+
+func test_guest_comes_back_on_another_way() -> void:
+	await _survives("other way", 4.0, func(proxy: NetProxy, pair: Array[FriendLink]) -> void:
+		proxy.cut = true
+		pair[1].port = PORT, func(_proxy: NetProxy, _pair_: Array[FriendLink]) -> void: pass)
+
+
+## Without the proxy: it cannot tell the old and the new connection of the guest apart.
+func test_host_opens_again() -> void:
+	var pair: Array[FriendLink] = await _pair()
+	await _start(pair)
+	for link: FriendLink in pair:
+		_listen(link)
+	await _play_for(pair, 1.0)
+	pair[0]._open_again()
+	var tick: int = pair[0].current.sim.tick
+	await _play_for(pair, 7.0)
+	equal(_why.size(), 0, "nobody gave up")
+	check(pair[1].current != null and pair[1].current.sim.tick > tick + 60, "goes on")
+
+
+## The old connection hears again but cannot answer: only a new one helps.
+func test_a_gap_always_ends_with_a_new_connection() -> void:
+	var pair: Array[FriendLink] = await _pair()
+	await _start(pair)
+	var old: ENetPacketPeer = pair[1]._friend
+	pair[1]._silence = NetConfig.RECONNECT_AFTER + 0.5
+	await _play_for(pair, 2.0)
+	check(pair[1]._friend != old and not pair[1]._gap, "new connection")
+	check(pair[1].current.sim.tick > 60, "the fight goes on")
+
+
+## Only one of the two hears nothing: it says so, and the other one makes the new connection.
+func test_one_way_gap() -> void:
+	for deaf: int in 2:
+		var pair: Array[FriendLink] = await _pair(PORT)
+		await _start(pair)
+		var old: ENetPacketPeer = pair[1]._friend
+		pair[deaf]._friend.send(FriendLink.QUICK, PackedByteArray([FriendLink.DEAF]), ENetPacketPeer.FLAG_UNSEQUENCED)
+		await _play_for(pair, 0.2)
+		check(pair[1 - deaf]._gap or pair[1]._friend != old, "%d is heard" % deaf)
+		if deaf == 0:
+			await _play_for(pair, 2.0)
+			check(pair[1]._friend != old, "new connection")
+		for link: FriendLink in pair:
+			link.leave()
+			link._drop_lingering()
+			link.free()
+		_nodes.clear()
+
+
+## Many tries of the guest wait at the host when it wakes up.
+func test_host_was_asleep() -> void:
+	var pair: Array[FriendLink] = await _pair()
+	await _start(pair)
+	for link: FriendLink in pair:
+		_listen(link)
+	pair[0].process_mode = Node.PROCESS_MODE_DISABLED
+	await _play_for([pair[1]], 20.0)
+	pair[0].process_mode = Node.PROCESS_MODE_INHERIT
+	var tick: int = pair[1].current.sim.tick
+	await _play_for(pair, 7.0)
+	equal(_why.size(), 0, "nobody gave up")
+	check(pair[1].current != null and pair[1].current.sim.tick > tick + 60, "goes on")
+
+
+func test_gap_while_the_match_starts() -> void:
+	var proxy: NetProxy = _add(NetProxy.new())
+	proxy.open(PORT + 2, PORT, 2.0, 2.0, 0.0)
+	var pair: Array[FriendLink] = await _pair(PORT + 2)
+	pair[1].set_ready(true)
+	await until(func() -> bool: return pair[0].ready_marks[1], "ready arrives")
+	proxy.cut = true
+	pair[0].set_ready(true)
+	equal(pair[0].state, FriendLink.State.FIGHT, "host starts")
+	pair[0].begin_playing()
+	await _play_for([pair[0]], 6.0)
+	proxy.cut = false
+	await until(func() -> bool: return pair[1].state == FriendLink.State.FIGHT, "the guest hears of it", 8.0)
+	pair[1].begin_playing()
+	await _play_for(pair, 1.0)
+	check(pair[1].current.sim.tick > 30, "they fight")
+
+
+func test_only_the_guest_can_come_back() -> void:
+	var pair: Array[FriendLink] = await _pair()
+	var thief: FriendLink = _link()
+	_listen(thief)
+	thief._pass = "wrong"
+	thief.join(["127.0.0.1"], "Thief", PORT)
+	thief._pass = "wrong"
+	await until(func() -> bool: return _why.size() == 1, "is refused")
+	equal(pair[0].state, FriendLink.State.LOBBY, "the guest stays")
+	equal(pair[0].names[1], "Ann", "the same guest")
+
+
+## The goodbye was lost: the guest learns it when it comes back.
+func test_host_left_during_a_gap() -> void:
+	var proxy: NetProxy = _add(NetProxy.new())
+	proxy.open(PORT + 2, PORT, 2.0, 2.0, 0.0)
+	var pair: Array[FriendLink] = await _pair(PORT + 2)
+	_listen(pair[1])
+	proxy.cut = true
+	pair[0].leave()
+	pair[0]._drop_lingering()
+	equal(pair[0].host_fight("Host", PORT, DISCOVERY), OK, "hosts anew")
+	await _play_for([], 3.0)
+	proxy.cut = false
+	await until(func() -> bool: return _why.size() == 1, "is told", 8.0)
+	equal(_why, ["Host has left."] as Array[String], "reason")
+	equal(pair[0].state, FriendLink.State.HOSTING, "the new fight is free")
 
 
 func _play_for(pair: Array[FriendLink], seconds: float) -> void:

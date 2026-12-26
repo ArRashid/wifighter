@@ -10,7 +10,7 @@ Godot 4.8, typed GDScript, mobile renderer. Funny looks, fair rules: comedy neve
 | `sim/` | The rules. Whole numbers only, no nodes. `fighters.gd` has all balance numbers |
 | `view/` | 3D picture of the state: fighters (`fighter_model.gd`, clips, props, `fighter_face.gd` expressions, `fighter_shape.gd` cloth, `fighter_paint.gd` second colour, `fighter_looks.gd` what differs per fighter), crowds (`crowd_view.gd`), news studio "KAL TAK" (`studio*.gd`), shots, camera (`camera_*.gd`), effects (`effect_*.gd`, `hit_flash.*`). `puppet.gd` is only the fallback |
 | `match/` | Fight scene, `profile.gd` (level, achievements, skill; never changes a fight), keyboard and gamepad (`player_keys.gd`, `stick_reader.gd`, `input_latch.gd` for quick taps, `haptics.gd`), practice opponent, computer opponent (`computer.gd`, difficulty in `SKILLS`), sounds and meme voices (`voices.gd`, `sound_settings.gd`) |
-| `network/`, `qr/` | Friend battle: discovery, connection (`friend_link.gd`), rollback (`net_match.gd`), version check; QR code. Adapted from Nearfire |
+| `network/`, `qr/` | Friend battle: discovery, connection (`friend_link.gd`), staying on the Wi-Fi (`wifi_link.gd`), rollback (`net_match.gd`), version check; QR code. Adapted from Nearfire |
 | `update/` | Updates from GitHub, only in the preset "GitHub" (feature `updater`) |
 | `ui/` | Look of everything (`ui_theme.gd`, `game_button.gd`, `dialog.gd`), logo (`logo.gd`, picture from `tools/build_logo.py`), signs on buttons (`sign.gd`), `lesson.gd` (Learn to Fight), profile (`profile_*.gd`, `progress_strip.gd`), menu pages (`menu_*.gd`) over a living studio (`menu_stage.gd`), VS card, screen wipe, friend battle screens (`friend_*.gd`), bars and ticker (`hud.gd`), touch buttons (`touch_pad.gd`, `pad_editor.gd`, `controls_panel.gd`), gamepad in menus (`pad_focus.gd`), pause, result, settings, move list, practice tools |
 | `assets/` | Characters and moves, studio (build scripts in `studio/build/`), fonts, sounds, `CREDITS.md`. `audio/memes/` is private and ignored by git |
@@ -35,9 +35,10 @@ flowchart LR
 | Block | Hold Block: stops all but grabs. Hold back: also blocks, low attacks need down-back, jump attacks standing; earns more power |
 | Perfect block | Block pressed at most 8 ticks before the hit: no damage, free sooner |
 | Warnings | `FightSim.danger_for(i)` says what comes; `hud.gd` shows it, the computer never reads it |
-| Three bars, 0 to 100 | Own ones for each fighter: name, nature, move, rate in `fighters.gd` (`add_bar`), natures in `power_bar.gd`, points in `FightSim._learn()` and `_fill()`. Start at 50, stay between rounds; the first is the fastest |
+| Three bars, 0 to 100 | Own ones for each fighter: name, nature, move, rate in `fighters.gd` (`add_bar`), natures in `power_bar.gd`, points in `FightSim._learn()` and `_fill()`. Start empty, stay between rounds; the first is the fastest |
 | Full bar | Opens its special, always strong (`power = {}` in `fighters.gd`). Not full: locked, the press only gives `Event.LOCKED`. Specials without a bar are always free |
 | Used bar | Grey (`used_*`), fills again over the grey. All three full or grey: Super (`super_ready()`), which clears everything |
+| Lost connection | After 2 s of silence the guest connects again every 3 s; the fight waits up to 60 s (`NetConfig`). `WifiLink.hold()` runs every 3 s, because a Wi-Fi that returns is a new network for Android |
 | Super after a hit | `_shock` holds the opponent until it lands |
 
 ## Commands

@@ -10,6 +10,7 @@ var _socket: PacketPeerUDP = PacketPeerUDP.new()
 
 
 func open(port: int = NetConfig.DISCOVERY_PORT) -> Error:
+	_socket.close()
 	return _socket.bind(port, "0.0.0.0")
 
 

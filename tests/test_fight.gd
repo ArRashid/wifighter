@@ -287,10 +287,10 @@ func test_super_opens_with_full_or_grey_bars_and_clears_them() -> void:
 		equal([sim.fighters[0].bar(k), sim.fighters[0].is_used(k)], [0, false], "bar %d" % k)
 
 
-func test_bars_begin_half_full_and_stay_for_the_next_round() -> void:
+func test_bars_begin_empty_and_stay_for_the_next_round() -> void:
 	sim = FightSim.new(Fighters.MODI, Fighters.GANDHI)
 	for k: int in 3:
-		equal(sim.fighters[1].bar(k), FightSim.BAR_START, "half")
+		equal(sim.fighters[1].bar(k), 0, "empty")
 	sim.phase = FightSim.Phase.FIGHT
 	_bars([30, 60, 100], [true, false, false])
 	sim._start_round()

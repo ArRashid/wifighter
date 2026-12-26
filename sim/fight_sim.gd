@@ -51,8 +51,8 @@ const SUPER_STOP: int = 45
 const CANCEL_TICKS: int = 12
 ## Each of the three bars is full here.
 const BAR_FULL: int = 100
-## So full are the bars when a match begins.
-const BAR_START: int = 50
+## So full are the bars when a match begins: every power has to be earned.
+const BAR_START: int = 0
 ## A blow this soon after the last one keeps up the pressure; a hit this soon after a block is an answer.
 const PRESSURE_TICKS: int = 100
 const PUNISH_TICKS: int = 60

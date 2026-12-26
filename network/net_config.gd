@@ -1,7 +1,7 @@
 class_name NetConfig
 ## Shared network constants. Raise PROTOCOL whenever a message or packet changes.
 
-const PROTOCOL: int = 6
+const PROTOCOL: int = 7
 ## Different from Nearfire's 24570 and 24571, so that both games can run at once.
 const GAME_PORT: int = 24670
 const DISCOVERY_PORT: int = 24671
@@ -10,10 +10,11 @@ const MAX_NAME_LENGTH: int = 14
 
 const JOIN_TIMEOUT: float = 5.0
 const HELLO_TIMEOUT: float = 5.0
-## Seconds without any packet until the friend counts as lost.
-const LOST_AFTER: float = 10.0
-## The same while the friend's phone is loading or shows another app.
-const LOST_AFTER_AWAY: float = 25.0
+## Seconds without any packet until the friend counts as lost: a call, another app, a gap in the Wi-Fi.
+const LOST_AFTER: float = 60.0
+## After this much silence the guest connects anew, and tries again this often.
+const RECONNECT_AFTER: float = 2.0
+const RECONNECT_EVERY: float = 3.0
 
 
 ## Names come from other devices: strip control characters and cap the length.

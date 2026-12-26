@@ -34,6 +34,8 @@ func _draw() -> void:
 		if link.friend_away:
 			line = "%s has another app open" % link.friend_name()
 		UiTheme.draw_comic(self, line + ".".repeat(1 + int(_clock * 2.0) % 3), Vector2(size.x / 2.0, size.y * 0.5), 46, UiTheme.BLUE)
+		if link.patience() < NetConfig.LOST_AFTER - NetConfig.RECONNECT_AFTER:
+			UiTheme.draw_comic(self, "The fight waits %d more seconds" % ceili(link.patience()), Vector2(size.x / 2.0, size.y * 0.5 + 46.0), 28, Color.WHITE, UiTheme.heading())
 	if game.sim.phase == FightSim.Phase.INTRO:
 		_point_at_own_fighter()
 

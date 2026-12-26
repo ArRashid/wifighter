@@ -29,6 +29,11 @@ var _queries: int = 0
 
 func open(port: int = NetConfig.DISCOVERY_PORT) -> Error:
 	_port = port
+	WifiLink.hold()
+	return _bind()
+
+
+func _bind() -> Error:
 	_socket.set_broadcast_enabled(true)
 	return _socket.bind(0, "0.0.0.0")
 
@@ -39,6 +44,9 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if _clock >= QUERY_INTERVAL:
 		_clock = 0.0
+		if WifiLink.hold():
+			_socket.close()
+			_bind()
 		_queue_queries()
 	_send_some()
 	_read_replies()
@@ -47,6 +55,8 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	_socket.close()
+	if FriendLink.is_idle():
+		WifiLink.release()
 
 
 ## IPv4 addresses that belong to a home network, so other devices can use them.

@@ -1,0 +1,5 @@
+- Friend battles survive a lost Wi-Fi or a phone call: the fight waits up to 60 seconds and goes on by itself
+- Power bars are empty when a match starts: every power has to be earned
+- Mamata Ji has a little more health
+
+Friend battles need this version on both phones.
