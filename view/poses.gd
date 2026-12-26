@@ -85,8 +85,31 @@ const SPECIALS: Dictionary[StringName, Dictionary] = {
 		Move.Id.SUPER: [
 			[-6, 0, 120, 20, 20, 40, -10, 6, 10, 6, 0], [30, 0, 80, 10, 80, 10, -28, 12, 36, 30, 0]],
 	},
+	Fighters.MAMATA: {
+		Move.Id.SPECIAL: [
+			[6, 0, 40, 60, 70, 40, -40, 60, 14, 16, 0], [-14, 6, 60, 30, -20, 30, 80, 6, -4, 10, 0]],
+		Move.Id.SPECIAL_FORWARD: [
+			[10, 0, 70, 40, 70, 40, 70, 80, 70, 80, 0], [16, 0, 80, 20, 80, 20, 76, 84, 76, 84, 0]],
+		Move.Id.SPECIAL_DOWN: [
+			[-4, 0, 60, 110, 20, 60, -10, 10, 20, 14, 0], [10, 0, 92, 4, 10, 60, -24, 12, 32, 26, 0]],
+		Move.Id.SUPER: [
+			[4, -8, 40, 60, 80, 30, -46, 70, 16, 18, 0], [-18, 8, 70, 30, -30, 30, 92, 4, -6, 10, 0]],
+	},
+}
+
+
+## Newer moves look like an older one: this body is only seen when the real one is missing.
+const LIKE: Dictionary[int, int] = {
+	Move.Id.PUNCH_3: Move.Id.PUNCH_2, Move.Id.KICK_2: Move.Id.KICK, Move.Id.DASH_PUNCH: Move.Id.PUNCH_2, Move.Id.DASH_KICK: Move.Id.AIR_KICK,
+	Move.Id.SPECIAL_BACK: Move.Id.SPECIAL, Move.Id.SPECIAL_CROWD: Move.Id.SPECIAL,
 }
 
 
 static func of_move(id: StringName, move: int) -> Array:
-	return MOVES[move] if MOVES.has(move) else SPECIALS[id][move]
+	var special: Dictionary = SPECIALS.get(id, SPECIALS[Fighters.MODI])
+	for wanted: int in [move, LIKE.get(move, Move.Id.PUNCH)]:
+		if MOVES.has(wanted):
+			return MOVES[wanted]
+		if special.has(wanted):
+			return special[wanted]
+	return MOVES[Move.Id.PUNCH]

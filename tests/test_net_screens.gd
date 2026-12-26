@@ -66,7 +66,7 @@ func test_guest_by_code_until_the_friend_leaves() -> void:
 	Input.parse_input_event(key)
 	check(fight.sim.fighters[1].x < start - 150, "player 1 keys move the own fighter: %d to %d" % [start, fight.sim.fighters[1].x])
 	equal(fight.sim.fighters[0].x, -FightSim.START_APART / 2, "the friend's stands still")
-	fight.sim.fighters[1].power = FightSim.POWER_MAX
+	fight.sim.fill_bars(1)
 	await tree.process_frame
 	await tree.process_frame
 	check(fight.pad.super_ready, "Super button follows the own fighter")

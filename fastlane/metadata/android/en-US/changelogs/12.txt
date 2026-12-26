@@ -1,0 +1,7 @@
+* New logo
+* Block button, and warnings that show how to defend
+* Perfect block: press Block just before the hit and strike back first
+* Learn to Fight: seven short steps
+* Clearer menu: Friend Battle, Solo, Training; Tournament is coming
+* Level, titles, 16 achievements and stars for every fighter
+Friend battles need this version on both phones.

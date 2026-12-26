@@ -154,6 +154,8 @@ func _play_again(news: Array[Array]) -> void:
 func _note(tick: int, news: Array[Array]) -> void:
 	var big: Array[Array] = []
 	for event: Array in sim.events:
+		if event[0] == FightSim.Event.LOCKED and event[1] != me:
+			continue # Only a guess, and nobody but the friend needs to know.
 		if event[0] in BIG:
 			big.append(event)
 		elif not _was_shown(event, tick):
@@ -272,7 +274,7 @@ func take(data: PackedByteArray) -> bool:
 	friend_has = maxi(friend_has, has)
 	for k: int in count:
 		if first + k == friend_last + 1:
-			_learn(first + k, data.decode_u16(HEAD + k * 2) & 511)
+			_learn(first + k, data.decode_u16(HEAD + k * 2) & FightInput.ALL)
 	var sum_tick: int = data.decode_u32(13)
 	if sum_tick > _compared:
 		_friend_sums[sum_tick] = data.decode_u32(17)

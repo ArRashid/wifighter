@@ -8,6 +8,10 @@ var main: bool = false
 var chosen: bool = false: set = _set_chosen
 ## A small second line that explains the button.
 var note: String = ""
+## Picture on the left, one of Sign.
+var sign_kind: int = Sign.NONE
+## A small yellow mark on the right, like "COMING SOON".
+var badge: String = ""
 var font_size: int = 34: set = _set_font_size
 
 var _shine: float = -1.0
@@ -58,6 +62,8 @@ func _dress() -> void:
 		box.shadow_offset = Vector2(0, 4)
 		if note != "":
 			box.content_margin_bottom = 32
+		if sign_kind != Sign.NONE:
+			box.content_margin_left = _words_from()
 		add_theme_stylebox_override(style[0], box)
 	add_theme_stylebox_override("hover_pressed", get_theme_stylebox("pressed"))
 	var ring: StyleBoxFlat = UiTheme.box(Color.TRANSPARENT, UiTheme.SLANT, UiTheme.YELLOW)
@@ -97,12 +103,22 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+func _words_from() -> float:
+	return 92.0 if sign_kind != Sign.NONE else 26.0
+
+
 ## A streak of light runs over the button once.
 func _draw() -> void:
 	if note != "":
-		draw_string(UiTheme.TEXT, Vector2(26, size.y - 13), note, HORIZONTAL_ALIGNMENT_LEFT, size.x - 40, 19, Color(1, 1, 1, 0.78))
+		draw_string(UiTheme.TEXT, Vector2(_words_from(), size.y - 13), note, HORIZONTAL_ALIGNMENT_LEFT, size.x - _words_from() - 14, 19, Color(1, 1, 1, 0.78))
+	if sign_kind != Sign.NONE:
+		Sign.draw(self, sign_kind, Vector2(52, size.y / 2.0), 23.0, Color.WHITE if main else UiTheme.YELLOW)
+	if badge != "":
+		var wide: float = UiTheme.heading().get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 24.0
+		UiTheme.slab(self, Rect2(size.x - wide - 12.0, 10, wide, 26), UiTheme.YELLOW)
+		draw_string(UiTheme.heading(), Vector2(size.x - wide, 30), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 21, UiTheme.NIGHT)
 	if _shine < 0.0:
 		return
-	var wide: float = minf(60.0, size.x * 0.25)
-	var x: float = lerpf(0.0, size.x - wide, _shine)
-	UiTheme.slab(self, Rect2(x - size.y * UiTheme.SLANT * 0.5, 2, wide, size.y - 4), Color(1, 1, 1, 0.22 * sin(_shine * PI)))
+	var streak: float = minf(60.0, size.x * 0.25)
+	var x: float = lerpf(0.0, size.x - streak, _shine)
+	UiTheme.slab(self, Rect2(x - size.y * UiTheme.SLANT * 0.5, 2, streak, size.y - 4), Color(1, 1, 1, 0.22 * sin(_shine * PI)))

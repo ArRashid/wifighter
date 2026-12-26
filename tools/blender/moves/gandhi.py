@@ -188,8 +188,16 @@ def hit_body_gandhi(rig, src):
 
 @clip(free="")
 def hit_heavy_gandhi(rig, src):
-    """One hand is torn off the stick and grabs it again as he catches himself."""
     return common.hit_heavy(rig, src, lathi_act(
+        (5, pole((-0.16, -0.26, 0.20), (0.16, 0.55, 0.82), 0.0, lh=(0.22, -0.10, 0.42), le=(0.8, -0.6, 0), lg=(0.2, 0))),
+        (9, pole((-0.12, -0.26, 0.17), (0.22, 0.45, 0.86), 0.0, lh=(0.10, -0.22, 0.30))), (17, pole((-0.12, -0.26, 0.17), (0.18, 0.55, 0.81), 0.4)),
+        (25, pole((-0.13, -0.26, 0.16), (0.13, 0.70, 0.70), 1.0, le=(0.75, -0.9, 0.1)))))
+
+
+@clip(free="")
+def hit_spin_gandhi(rig, src):
+    """One hand is torn off the stick and grabs it again as he catches himself."""
+    return common.hit_spin(rig, src, lathi_act(
         (5, pole((-0.24, -0.18, 0.18), (-0.10, 0.96, -0.25), 0.0, lh=(0.40, 0.02, 0.16), le=(0.6, -0.5, -0.5), lg=(0.2, 0))),
         (11, pole((-0.26, -0.24, 0.16), (-0.05, 0.90, 0.42), 0.0, lh=(0.40, -0.18, 0.06))),
         (18, pole((-0.20, -0.25, 0.18), (0.08, 0.66, 0.75), 0.0, lh=(0.16, -0.10, 0.34), lg=(0.5, 0))),

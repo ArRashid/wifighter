@@ -1,0 +1,8 @@
+{
+	"penalty": {"hit": 16, "hold": 18, "end": 45},
+	"scooty": {"hit": 19, "hold": 30, "end": 57},
+	"cholbe_na": {"hit": 16, "hold": 21, "end": 48},
+	"khela": {"hit": 66, "hold": 69, "end": 109},
+	"godi_media": {"hit": 21, "hold": 25, "end": 52},
+	"bhakt": {"hit": 60, "hold": 65, "end": 104}
+}

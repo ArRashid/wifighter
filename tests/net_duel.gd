@@ -53,7 +53,7 @@ func play(ids: Array[StringName], line: Array[float], seed_: int, computers: boo
 		if computers:
 			bits[i] = players[i].input(side.sim)
 		elif dice.randf() < 0.25:
-			bits[i] = dice.randi() & 511
+			bits[i] = dice.randi() & FightInput.ALL
 		else:
 			bits[i] &= ~FightInput.BUTTONS
 		var before: int = side.sim.tick
@@ -98,7 +98,15 @@ func _compare() -> void:
 		var told_big: Array = _news[i].filter(func(n: Array) -> bool: return n[1][0] in NetMatch.BIG).map(func(n: Array) -> Array: return n[1])
 		if told_big != big.map(func(n: Array) -> Array: return n[1]):
 			problems.append("device %d: big events %s instead of %s" % [i, told_big, big])
-		_match_small(small, _news[i].filter(func(n: Array) -> bool: return n[1][0] not in NetMatch.BIG))
+		# A refused press is told only to the one who made it.
+		var due: Array[Array] = small.filter(func(n: Array) -> bool: return n[1][0] != FightSim.Event.LOCKED or n[1][1] == i)
+		check_locked(i)
+		_match_small(due, _news[i].filter(func(n: Array) -> bool: return n[1][0] not in NetMatch.BIG))
+
+
+func check_locked(i: int) -> void:
+	if _news[i].any(func(n: Array) -> bool: return n[1][0] == FightSim.Event.LOCKED and n[1][1] != i):
+		problems.append("device %d hears of a refused press of the friend" % i)
 
 
 ## Pairs every event that happened with one that was shown, by kind and fighter in order of time.

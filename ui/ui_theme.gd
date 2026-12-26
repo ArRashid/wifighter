@@ -151,6 +151,25 @@ static func slab(canvas: CanvasItem, rect: Rect2, color: Color, slant: float = S
 		PackedColorArray([color, color, below, below]))
 
 
+## The sign of defence, everywhere in the game.
+static func draw_shield(canvas: CanvasItem, at: Vector2, size: float, color: Color) -> void:
+	var shape: PackedVector2Array = []
+	for corner: Vector2 in [Vector2(0, -1), Vector2(0.4, -0.8), Vector2(0.85, -0.72), Vector2(0.82, 0.05), Vector2(0.55, 0.6), Vector2(0, 1.05)]:
+		shape.append(at + corner * size)
+	for corner: Vector2 in [Vector2(-0.55, 0.6), Vector2(-0.82, 0.05), Vector2(-0.85, -0.72), Vector2(-0.4, -0.8)]:
+		shape.append(at + corner * size)
+	canvas.draw_colored_polygon(shape, color)
+	canvas.draw_line(at + Vector2(0, -0.62) * size, at + Vector2(0, 0.62) * size, Color(NIGHT, 0.55), size * 0.14)
+	canvas.draw_line(at + Vector2(-0.5, -0.12) * size, at + Vector2(0.5, -0.12) * size, Color(NIGHT, 0.55), size * 0.14)
+
+
+static func draw_star(canvas: CanvasItem, at: Vector2, size: float, color: Color) -> void:
+	var shape: PackedVector2Array = []
+	for k: int in 10:
+		shape.append(at + Vector2.UP.rotated(TAU * k / 10.0) * (size if k % 2 == 0 else size * 0.46))
+	canvas.draw_colored_polygon(shape, color)
+
+
 ## Text with a thick dark edge, centred on `at`.
 static func draw_comic(canvas: CanvasItem, text: String, at: Vector2, size: int, color: Color,
 		font: Font = COMIC) -> void:

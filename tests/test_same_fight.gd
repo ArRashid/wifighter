@@ -37,7 +37,7 @@ func test_replay_save_and_limits() -> void:
 				worst = maxi(worst, fighter.combo_damage)
 				longest = maxi(longest, fighter.combo)
 				if fighter.y < 0 or absi(fighter.x) > FightSim.STAGE_HALF or fighter.health < 0 \
-						or fighter.power < 0 or fighter.power > FightSim.POWER_MAX:
+						or [fighter.bar_0, fighter.bar_1, fighter.bar_2].any(func(bar: int) -> bool: return bar < 0 or bar > FightSim.BAR_FULL):
 					failures.append("fight %d tick %d: impossible values" % [fight, i])
 					return
 			if i % 50 == 0 and a.save() != b.save():

@@ -1,6 +1,6 @@
 """Joins the marchers into one mesh, one picture and one table of movements for `pack.gd`.
 
-blender -b --python pack.py -- <folder of marchers.py> <picture for the game>
+blender -b --python pack.py -- <folder of marchers.py> <picture for the game> [columns, 5]
 """
 import json
 import os
@@ -10,8 +10,8 @@ import bpy
 import numpy as np
 
 IN, PICTURE = sys.argv[sys.argv.index("--") + 1:][:2]
-COLUMNS, ROWS = 5, 2
-count = COLUMNS * ROWS
+COLUMNS, ROWS = int((sys.argv[sys.argv.index("--") + 1:] + ["5"])[2]), 2
+count = len([name for name in os.listdir(IN) if name.endswith(".npz")])
 points, normals, uvs, bones, weights, colors, corners, moves, stats = [], [], [], [], [], [], [], [], []
 start = 0
 sheet = None

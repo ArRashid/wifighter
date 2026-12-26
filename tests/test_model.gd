@@ -51,7 +51,7 @@ func test_every_act_and_move_has_a_clip() -> void:
 		for phase: FightSim.Phase in FightSim.Phase.values():
 			sim.phase = phase
 			for act: FighterState.Act in FighterState.Act.values():
-				var moves: Array = Move.Id.values().slice(1) if act == FighterState.Act.MOVE else [NONE]
+				var moves: Array = sim.defs[0].moves.keys() if act == FighterState.Act.MOVE else [NONE]
 				for move: Move.Id in moves:
 					for face: int in [1, -1]:
 						sim.fighters[0].face = face
@@ -82,7 +82,7 @@ func test_blows_land_on_the_tick_of_the_rules() -> void:
 				var move: Move = sim.defs[0].move(move_id, power == 1)
 				var name: String = "%s %s%s" % [id, "power " if power else "", move.title]
 				# A counter has no blow of its own.
-				if move.counter_to > 0:
+				if move.counter_to > 0 and move.active == 0:
 					continue
 				# He hits before the power begins; then only the rest of the move is a powerful one.
 				var early: bool = power == 1 and move.startup + 1 < FightSim.POWER_TICK
@@ -106,10 +106,102 @@ func test_blows_land_on_the_tick_of_the_rules() -> void:
 				check(absf(model.clip_time - model.clip.length) < 0.0005, name + ": does not end")
 
 
+const NEW_MOVES: Array[Move.Id] = [Move.Id.PUNCH_3, Move.Id.KICK_2, Move.Id.DASH_PUNCH, Move.Id.DASH_KICK]
+
+
+func test_new_attacks_have_clips_of_their_own() -> void:
+	for id: StringName in Fighters.ALL:
+		var model: FighterModel = _model(id)
+		_fight(id)
+		for move_id: Move.Id in NEW_MOVES:
+			var move: Move = sim.defs[0].moves[move_id]
+			var name: String = "%s %s" % [id, move.title]
+			for tick: int in range(1, move.startup + 2):
+				_put(FighterState.Act.MOVE, tick, move_id)
+				model.show_state(sim, 0, 0.0, FRAME)
+			check(String(model.clip.name).begins_with(FighterModel.clip_of(id, move_id)), "%s borrows %s" % [name, model.clip.name])
+			# Fist, foot or stick is where the rules hit: far enough out and at that height.
+			var best: float = 0.0
+			for limb: PackedInt32Array in model._arm.values() + model._leg.values():
+				var end: Vector3 = model.skeleton.get_bone_global_pose(limb[2]).origin
+				if end.y * 1000.0 >= move.low and end.y * 1000.0 <= move.high:
+					best = maxf(best, end.z)
+			var need: float = 0.36 if model.props.stick != null else 0.44 if move_id == Move.Id.PUNCH_3 else 0.62
+			check(best >= need, "%s: only %.2f m out" % [name, best])
+
+
+func test_dashes_go_their_way() -> void:
+	for id: StringName in Fighters.ALL:
+		for face: int in [1, -1]:
+			for way: int in [1, -1]:
+				var model: FighterModel = _model(id)
+				_fight(id)
+				var fighter: FighterState = sim.fighters[0]
+				fighter.face = face
+				fighter.act = FighterState.Act.DASH
+				fighter.vx = way * face * (sim.defs[0].walk * 2 + 15 if way > 0 else sim.defs[0].walk_back * 2 + 8)
+				var name: String = "%s dashes %s" % [id, "forward" if way > 0 else "back"]
+				var before: float = -1.0
+				for tick: int in FightSim.DASH_TICKS:
+					fighter.tick = tick
+					fighter.x += fighter.vx
+					model.show_state(sim, 0, 0.0, FRAME)
+					check(String(model.clip.name).begins_with("dash_forward" if way > 0 else "dash_back"), name + ": wrong clip")
+					check(model.clip_time > before, name + ": stands still")
+					before = model.clip_time
+					check(_lowest(model) > -0.01, "%s: %.3f m in the floor" % [name, _lowest(model)])
+
+
+func test_jumping_after_an_uppercut_flows() -> void:
+	start(Fighters.MODI, Fighters.RAHUL, 900)
+	var models: Array[FighterModel] = [_model(Fighters.MODI), _model(Fighters.RAHUL)]
+	var lasts: Array = [[] as Array[Quaternion], [] as Array[Quaternion]]
+	var seen: Dictionary[StringName, bool] = {}
+	var worst: float = 0.0
+	var where: String = ""
+	for i: int in 150:
+		var input: int = 0
+		var one: FighterState = sim.fighters[0]
+		if one.act == FighterState.Act.MOVE and one.move == Move.Id.PUNCH_3 and one.contact == 1:
+			input = FightInput.UP
+		elif i % 4 < 2 and one.act == FighterState.Act.MOVE and one.move == Move.Id.AIR_PUNCH:
+			input = FightInput.KICK
+		elif i % 4 < 2:
+			input = FightInput.PUNCH
+		step(input)
+		for k: int in 2:
+			models[k].show_state(sim, k, 0.0, FRAME)
+			seen[models[k].clip.name] = true
+			var turn: float = _turns(models[k], lasts[k]).max()
+			if turn > worst:
+				worst = turn
+				where = "%s at %.2f s" % [models[k].clip.name, models[k].clip_time]
+	print("     fastest limb on the way up: %.0f degrees in one tick, %s" % [worst, where])
+	for wanted: StringName in [&"uppercut", &"chase_start", &"chase", &"air_punch", &"launch"]:
+		check(seen.has(wanted), "never shows %s" % wanted)
+	check(worst < 95.0, "a limb jumps %.0f degrees, %s" % [worst, where])
+
+
+func test_a_knock_out_goes_on_while_the_world_stands_still() -> void:
+	start(Fighters.MODI, Fighters.RAHUL, 1000)
+	sim.fighters[1].health = 1
+	var model: FighterModel = _model(Fighters.RAHUL)
+	var times: Array[float] = []
+	for i: int in 80:
+		step(FightInput.KICK if i < 2 else 0)
+		model.show_state(sim, 1, 0.0, FRAME)
+		if sim.fighters[1].act == FighterState.Act.FALL:
+			equal(model.clip.name, &"fall_out", "clip of a knock-out")
+			check(times.is_empty() or model.clip_time >= times[-1] - 0.0001, "falls back in time at %d" % i)
+			times.append(model.clip_time)
+	check(times.size() > FightSim.KNOCK_OUT_STOP, "the fall is long: %d" % times.size())
+	check(times[15] > times[4], "he moves on in the standstill")
+
+
 func test_power_in_a_real_fight() -> void:
 	start(Fighters.MODI, Fighters.GANDHI, 3000)
 	var model: FighterModel = _model(Fighters.MODI)
-	sim.fighters[0].power = 300
+	sim.fill_bars(0)
 	var shown: bool = false
 	for i: int in 40:
 		step(FightInput.SPECIAL)
@@ -164,6 +256,8 @@ func _jump_in_time(one: StringName, two: StringName) -> void:
 		for k: int in 2:
 			acts[sim.fighters[k].act] = true
 			var fresh: FighterModel = _model(sim.defs[k].id)
+			# The dip after a jump waits while the world stands still, and here it stands for ever.
+			jumper[k]._landed = 99.0
 			for i: int in 60:
 				jumper[k].show_state(sim, k, 0.0, FRAME)
 				fresh.show_state(sim, k, 0.0, FRAME)
@@ -352,7 +446,7 @@ func test_the_crowd_is_small_and_follows_the_shot() -> void:
 	var world: FightWorld = FightWorld.new()
 	tree.root.add_child(world)
 	world.setup(sim)
-	sim.fighters[0].power = FightSim.POWER_MAX
+	sim.fill_bars(0)
 	var before: float = 0.0
 	var most: float = 0.0
 	var ticks: int = 0
@@ -578,7 +672,11 @@ func test_things_come_and_go() -> void:
 	const SHOWN: Array[Array] = [
 		[Fighters.RAHUL, Move.Id.SPECIAL, "potato"], [Fighters.RAHUL, Move.Id.SPECIAL_DOWN, "flames"], [Fighters.RAHUL, Move.Id.SUPER, "machine"],
 		[Fighters.KEJRIWAL, Move.Id.SPECIAL, "breath"], [Fighters.KEJRIWAL, Move.Id.SPECIAL_FORWARD, "stick"],
-		[Fighters.KEJRIWAL, Move.Id.SPECIAL_DOWN, "stick"], [Fighters.KEJRIWAL, Move.Id.SUPER, "power_switch"]]
+		[Fighters.KEJRIWAL, Move.Id.SPECIAL_DOWN, "stick"], [Fighters.KEJRIWAL, Move.Id.SUPER, "power_switch"],
+		[Fighters.MODI, Move.Id.SPECIAL_BACK, "snap"], [Fighters.MODI, Move.Id.SPECIAL_CROWD, "aura"],
+		[Fighters.MODI, Move.Id.SPECIAL_FORWARD, "hug"], [Fighters.GANDHI, Move.Id.SPECIAL_FORWARD, "sweep"],
+		[Fighters.MAMATA, Move.Id.SPECIAL, "ball"], [Fighters.MAMATA, Move.Id.SPECIAL_FORWARD, "scooty"],
+		[Fighters.MAMATA, Move.Id.SPECIAL_DOWN, "air"], [Fighters.MAMATA, Move.Id.SUPER, "ball"]]
 	for want: Array in SHOWN:
 		for face: int in [1, -1]:
 			_fight(want[0])
@@ -595,9 +693,9 @@ func test_things_come_and_go() -> void:
 			for tick: int in 40:
 				_put(FighterState.Act.IDLE, tick)
 				model.show_state(sim, 0, tick * FRAME, FRAME)
-			for part: String in ["potato", "flames", "machine", "breath", "stick", "power_switch", "glint"]:
+			for part: String in ["potato", "flames", "machine", "breath", "stick", "power_switch", "glint", "snap", "aura", "ball", "scooty", "air", "whistle", "hug", "trail", "sweep"]:
 				var left: Node3D = model.props.get(part)
-				check(left == null or not left.visible, "%s of %s stays after the move" % [part, want[0]])
+				check(left == null or not left.visible or (part == "stick" and want[0] == Fighters.GANDHI), "%s of %s stays after the move" % [part, want[0]])
 
 
 func test_nobody_borrows_the_stick_or_the_wheel() -> void:
@@ -616,9 +714,14 @@ func test_nobody_borrows_the_stick_or_the_wheel() -> void:
 ## Potatoes, cough and lightning come, are the same after a jump in time, and leave.
 func test_new_shots_come_and_leave() -> void:
 	for want: Array in [[Fighters.RAHUL, FightInput.SPECIAL, 0, Move.Shot.POTATO], [Fighters.RAHUL, FightInput.SUPER, 300, Move.Shot.GOLD],
-			[Fighters.KEJRIWAL, FightInput.SPECIAL, 0, Move.Shot.COUGH], [Fighters.KEJRIWAL, FightInput.SUPER, 300, Move.Shot.BOLT]]:
-		start(want[0], Fighters.MODI, 2200)
-		sim.fighters[0].power = want[2]
+			[Fighters.KEJRIWAL, FightInput.SPECIAL, 0, Move.Shot.COUGH], [Fighters.KEJRIWAL, FightInput.SUPER, 300, Move.Shot.BOLT],
+			[Fighters.MODI, FightInput.SPECIAL | FightInput.LEFT, 0, Move.Shot.MEDIA], [Fighters.MODI, FightInput.SPECIAL | FightInput.LEFT, 0, Move.Shot.BHAKT],
+			[Fighters.MAMATA, FightInput.SPECIAL, 0, Move.Shot.BALL], [Fighters.MAMATA, FightInput.SUPER, 300, Move.Shot.BIG_BALL],
+			[Fighters.MODI, FightInput.SPECIAL, 0, Move.Shot.WAVE], [Fighters.GANDHI, FightInput.SPECIAL, 0, Move.Shot.SALT]]:
+		start(want[0], Fighters.MODI if want[0] != Fighters.MODI else Fighters.RAHUL, 2200)
+		sim.fill_bars(0)
+		if want[3] == Move.Shot.MEDIA:
+			sim.fighters[0].set_bar(2, 0)
 		var world: FightWorld = FightWorld.new()
 		tree.root.add_child(world)
 		_made.append(world)
@@ -668,6 +771,53 @@ func test_every_finisher_has_a_loser() -> void:
 		check(clips[1].size() >= 2, "the loser only shows %s when %s wins" % [clips[1].keys(), id])
 		var head: float = pair[1].skeleton.get_bone_global_pose(pair[1].skeleton.find_bone("Head")).origin.y
 		check(head < 1.25, "the loser still stands after the finisher of %s: head at %.2f m" % [id, head])
+
+
+## The fans, the reporters and the scooter stay cheap, and whoever is not there is not seen.
+func test_new_crowds_and_things_are_small() -> void:
+	for kind: Move.Shot in [Move.Shot.MEDIA, Move.Shot.BHAKT]:
+		var mesh: ArrayMesh = CrowdView.files_of(kind)[0]
+		var triangles: int = 0
+		for k: int in mesh.get_surface_count():
+			triangles += mesh.surface_get_array_index_len(k) / 3
+		print("     %s: %d triangles in %d surface" % [Move.Shot.keys()[kind], triangles, mesh.get_surface_count()])
+		check(triangles < 25000 and mesh.get_surface_count() == 1, "%s is too big: %d triangles" % [Move.Shot.keys()[kind], triangles])
+	var press: CrowdView = CrowdView.new(Move.Shot.MEDIA)
+	press._age = 60.0
+	check(press.seen(0) == 1.0 and press.seen(6) == 1.0 and press.seen(7) == 0.0, "the reporters are not seven with the dog")
+	press.free()
+
+
+## Who hits her while she says "Cholbe na" sees the blow of her palm, and it is shown while the world stands still.
+func test_a_caught_blow_is_answered() -> void:
+	for guard: int in [0, FightInput.PUNCH]:
+		start(Fighters.MAMATA, Fighters.RAHUL, 900)
+		var model: FighterModel = _model(Fighters.MAMATA)
+		var caught: bool = false
+		var arm: float = 0.0
+		for tick: int in 60:
+			step(FightInput.SPECIAL | FightInput.DOWN if tick in [3, 4] else 0, guard if tick in [4, 5] else 0)
+			model.show_state(sim, 0, tick * FRAME, FRAME)
+			if model._has_caught(sim, 0) and sim.fighters[0].move == Move.Id.SPECIAL_DOWN and sim.fighters[0].tick > sim.def_move(0).length() - 8:
+				caught = true
+				equal(model.clip.name, &"cholbe_na", "clip after a catch")
+				arm = maxf(arm, model.skeleton.get_bone_global_pose(model._arm[&"Right"][2]).origin.z)
+		check(caught == (guard != 0), "caught: %s with input %d" % [caught, guard])
+		check(not caught or arm > 0.3, "her palm only reaches %.2f m" % arm)
+
+
+## The scooter brakes at the other, and is never gone for a moment while she sits on it.
+func test_the_scooter_stops_at_the_other() -> void:
+	start(Fighters.MAMATA, Fighters.MODI, 2300)
+	var model: FighterModel = _model(Fighters.MAMATA)
+	var clips: Dictionary[StringName, bool] = {}
+	for tick: int in 70:
+		step(FightInput.SPECIAL | FightInput.RIGHT if tick < 2 else 0)
+		model.show_state(sim, 0, tick * FRAME, FRAME)
+		clips[model.clip.name] = true
+		if model.clip.name == &"scooty_hit" and sim.fighters[0].tick < sim.def_move(0).startup + 10:
+			check(model.props.scooty.visible and model.props.scooty._body.visible, "no scooter under her in tick %d" % tick)
+	check(clips.has(&"scooty") and clips.has(&"scooty_hit"), "she only plays %s" % [clips.keys()])
 
 
 ## A dash that meets somebody stops with the shoulder, and does not run on through him.

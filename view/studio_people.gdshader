@@ -21,7 +21,7 @@ void vertex() {
 	shade = vec3(1.0, 0.95, 0.88) * (0.22 + 0.68 * pow(clamp(dot(n, side) * 0.5 + 0.5, 0.0, 1.0), 2.0));
 	vec3 eye = normalize(CAMERA_POSITION_WORLD - (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	float rim = pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 3.0) * clamp(n.y * 0.7 + 0.5, 0.0, 1.0);
-	shade += mix(vec3(0.3, 0.45, 0.9), vec3(1.0, 0.1, 0.1), alarm) * rim;
+	shade += mix(vec3(0.2, 0.7, 0.7), vec3(1.0, 0.1, 0.1), alarm) * rim;
 }
 
 void fragment() {

@@ -6,10 +6,11 @@ extends RefCounted
 enum Id {
 	NONE, PUNCH, PUNCH_2, KICK, LOW_PUNCH, LOW_KICK, AIR_PUNCH, AIR_KICK,
 	GRAB, SPECIAL, SPECIAL_FORWARD, SPECIAL_DOWN, SUPER,
+	PUNCH_3, KICK_2, DASH_PUNCH, DASH_KICK, SPECIAL_BACK, SPECIAL_CROWD,
 }
 ## MID: any block. LOW: only a crouching block. HIGH: only a standing block. THROW: no block.
 enum Level { MID, LOW, HIGH, THROW }
-enum Shot { NONE, WAVE, SALT, CROWD, POTATO, GOLD, COUGH, BOLT }
+enum Shot { NONE, WAVE, SALT, CROWD, POTATO, GOLD, COUGH, BOLT, BALL, BIG_BALL, MEDIA, BHAKT }
 
 var title: String = ""
 var level: Level = Level.MID
@@ -31,6 +32,10 @@ var rush: int = 0
 var knocks_down: bool = false
 ## Upward speed given to the opponent.
 var lift: int = 0
+## After it hit, holding up jumps after the opponent.
+var jump_after: bool = false
+## The world stands still this much longer when it hits.
+var stop: int = 0
 ## Ticks, counted from the start of the move, that take a hit without stopping.
 var armor_from: int = 0
 var armor_to: int = -1
@@ -44,8 +49,17 @@ var shot_half: int = 250
 var shot_hits: int = 1
 ## Rises out of the picture and lands on the opponent.
 var landing: bool = false
-## What holding Special for one part of the power bar changes: field -> value.
+## What a full bar changes: field -> value.
 var power: Dictionary[StringName, Variant] = {}
+
+
+static func is_super(id: int) -> bool:
+	return id == Id.SUPER
+
+
+## These come running from behind their leader.
+func is_crowd() -> bool:
+	return shot == Shot.CROWD or shot == Shot.BHAKT
 
 
 func length() -> int:

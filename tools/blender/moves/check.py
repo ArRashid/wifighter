@@ -4,8 +4,11 @@ import motion as m
 
 ENDS = {"low_punch": "crouch", "low_kick": "crouch", "crouch_down": "crouch", "air_punch": "jump", "air_kick": "jump"}
 FREE = ("fall", "get_up", "lie", "land", "air_punch", "air_kick", "jump", "held", "held_grab", "pray", "sorry", "landing_up", "escape_up")
+FREE += tuple(n + s for n in ("launch", "fall_spin", "fall_fold", "fall_out", "fall_again", "chase", "chase_start", "dash_punch", "flying_kick", "spin_kick") for s in ("", "_gandhi"))
 SPEED = {"walk_forward": -0.044, "walk_back": 0.034, "walk_forward_gandhi": -0.048, "walk_back_gandhi": 0.041}
 # Runs until this frame, then stands.
+SPEED.update({"walk_forward_rahul": -0.054, "walk_forward_kejriwal": -0.048, "walk_forward_mamata": -0.052, "walk_back_mamata": 0.041,
+              "dash_forward": -0.103, "dash_back": 0.076, "dash_forward_gandhi": -0.103, "dash_back_gandhi": 0.076})
 RUNS = {"jhappi": (31, -0.095), "dash": (25, -0.092), "jhaadu": (22, -0.014)}
 
 

@@ -1,7 +1,7 @@
 class_name NetConfig
 ## Shared network constants. Raise PROTOCOL whenever a message or packet changes.
 
-const PROTOCOL: int = 2
+const PROTOCOL: int = 6
 ## Different from Nearfire's 24570 and 24571, so that both games can run at once.
 const GAME_PORT: int = 24670
 const DISCOVERY_PORT: int = 24671

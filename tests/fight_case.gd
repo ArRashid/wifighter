@@ -15,6 +15,9 @@ func start(first: StringName = Fighters.MODI, second: StringName = Fighters.GAND
 	log.clear()
 	while sim.phase == FightSim.Phase.INTRO:
 		step()
+	# Every power is ready, unless a test is about the bars.
+	sim.fill_bars(0)
+	sim.fill_bars(1)
 	place(-apart / 2, apart / 2)
 
 

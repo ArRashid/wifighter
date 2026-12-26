@@ -33,7 +33,13 @@ if ($bad) { $import -split "`n" | Select-String 'ERROR|^\s+at:'; exit 3 }
 $files = Get-ChildItem "$project/tests/test_*.gd" | Where-Object BaseName -ne 'test_case' | ForEach-Object BaseName
 if ($Only) { $files = $files | Where-Object { $_ -eq $Only } }
 if (-not $files) { Write-Error "No test file named '$Only'"; exit 3 }
-$results = $files | ForEach-Object -ThrottleLimit 6 -Parallel {
+# This one plays hundreds of matches, so its tests run side by side as well.
+$items = $files | ForEach-Object {
+    $file = $_
+    if ($file -ne 'test_computer') { return $file }
+    Select-String -Path "$project/tests/$file.gd" -Pattern '^func (test_\w+)' | ForEach-Object { "$file." + $_.Matches[0].Groups[1].Value }
+}
+$results = $items | ForEach-Object -ThrottleLimit 6 -Parallel {
     $text = godot --headless --path $using:project --script tests/run_tests.gd -- $_ 2>&1 | Out-String
     [pscustomobject]@{ Name = $_; Ok = $LASTEXITCODE -eq 0; Text = $text }
 }

@@ -11,6 +11,7 @@ const GREETINGS: Dictionary[StringName, Array] = {
 	Fighters.GANDHI: [&"gandhi/satya_ki_raah", &"gandhi/daro_mat"],
 	Fighters.RAHUL: [&"rahul/namaskar", &"rahul/daro_mat"],
 	Fighters.KEJRIWAL: [&"kejriwal/gazab", &"kejriwal/karo_na_bhai"],
+	Fighters.MAMATA: [&"mamata/khela_hobe_2", &"mamata/street_fighter"],
 }
 const MUSIC_VOLUME: float = -13.0
 
@@ -33,6 +34,7 @@ var _shade: TextureRect = TextureRect.new()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	PlaySettings.load_once()
+	MatchSetup.lesson = false
 	add_child(stage)
 	_voice.bus = SoundSettings.bus(SoundSettings.VOICE)
 	_voice.volume_db = Voices.VOICE_VOLUME
@@ -99,6 +101,18 @@ func open_update() -> void:
 	open_dialog(UpdatePanel.new(Updater.shared(get_tree())))
 
 
+func open_training() -> void:
+	open_dialog(TrainingPanel.new(start_lesson, func() -> void:
+		dialog.close()
+		choose_fighters(MatchSetup.Mode.PRACTICE)))
+
+
+func start_lesson() -> void:
+	MatchSetup.mode = MatchSetup.Mode.PRACTICE
+	MatchSetup.lesson = true
+	ScreenWipe.to(FIGHT)
+
+
 func open_friends() -> void:
 	ScreenWipe.to(FriendScreen.SCENE)
 
@@ -108,7 +122,7 @@ func fight() -> void:
 		MatchSetup.Mode.PRACTICE:
 			ScreenWipe.to(FIGHT)
 		MatchSetup.Mode.COMPUTER:
-			VersusCard.open(FIGHT, ["You", "Computer"], "Level: " + Computer.NAMES[MatchSetup.level])
+			VersusCard.open(FIGHT, ["You", "Rival"], "Level: " + Computer.NAMES[MatchSetup.level])
 		_:
 			VersusCard.open(FIGHT, ["Player 1", "Player 2"], "Best of 3")
 
@@ -116,6 +130,11 @@ func fight() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_go_back()
+
+
+func _input(event: InputEvent) -> void:
+	if dialog == null and page is not MenuTitle:
+		PadFocus.wake(event, page, page.focus_first)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -126,6 +145,6 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _go_back() -> void:
 	if dialog != null:
-		dialog.close()
+		dialog.go_back()
 	else:
 		page.back()

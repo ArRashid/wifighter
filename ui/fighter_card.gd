@@ -8,6 +8,7 @@ var _faces: Dictionary[StringName, FaceButton] = {}
 var _title: Label
 var _style: Label
 var _ratings: RatingBars = RatingBars.new()
+var _bars: Array[Label] = []
 
 
 func _init(role: String, mirrored: bool) -> void:
@@ -16,13 +17,13 @@ func _init(role: String, mirrored: bool) -> void:
 	plate.border_color = UiTheme.BLUE if mirrored else UiTheme.RED
 	plate.set_content_margin_all(20)
 	add_theme_stylebox_override("panel", plate)
-	var column: VBoxContainer = UiTheme.column(10)
+	var column: VBoxContainer = UiTheme.column(4)
 	add_child(column)
 	column.add_child(UiTheme.label(role.to_upper(), 30, UiTheme.SOFT))
 	var row: GridContainer = GridContainer.new()
-	row.columns = 2
-	row.add_theme_constant_override("h_separation", 14)
-	row.add_theme_constant_override("v_separation", 10)
+	row.columns = 3
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
 	column.add_child(row)
 	for id: StringName in Fighters.ALL:
 		var face: FaceButton = FaceButton.new(id, mirrored)
@@ -35,6 +36,11 @@ func _init(role: String, mirrored: bool) -> void:
 	_style.custom_minimum_size.y = 56
 	column.add_child(_style)
 	column.add_child(_ratings)
+	var names: HBoxContainer = UiTheme.row()
+	column.add_child(names)
+	for k: int in 3:
+		_bars.append(UiTheme.label("", 25))
+		names.add_child(_bars[k])
 
 
 func show_fighter(id: StringName) -> void:
@@ -44,7 +50,15 @@ func show_fighter(id: StringName) -> void:
 	_title.add_theme_color_override("font_color", Portraits.COLORS[id].lightened(0.25))
 	_style.text = Portraits.STYLES[id]
 	_ratings.show_fighter(id)
+	_show_bars(Fighters.get_def(id))
 	UiTheme.enter([_title, _style], Vector2(-40, 0))
+
+
+## His own three bars, the fastest first.
+func _show_bars(def: FighterDef) -> void:
+	for k: int in 3:
+		_bars[k].text = def.bars[k].title.to_upper()
+		_bars[k].add_theme_color_override("font_color", Hud.BAR_COLORS[k].lightened(0.3))
 
 
 class FaceButton extends Button:
@@ -60,7 +74,7 @@ class FaceButton extends Button:
 	func _init(id: StringName, mirrored: bool) -> void:
 		_id = id
 		_mirrored = mirrored
-		custom_minimum_size = Vector2(110, 110)
+		custom_minimum_size = Vector2(96, 96)
 		tooltip_text = Fighters.get_def(id).title
 		for style: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(style, StyleBoxEmpty.new())

@@ -1,0 +1,6 @@
+* Three small bars below your health: anger, power and aura
+* Anger full: a rage starts, more damage for 5 seconds
+* Power full: hold Special for its strong version
+* Aura full: Super
+* Every fighter fills them at an own speed
+Friend battles need this version on both phones.

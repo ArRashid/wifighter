@@ -110,6 +110,15 @@ static func placard() -> Node3D:
 	return root
 
 
+## The whistle of a referee, in her mouth. The pea chamber looks down.
+static func whistle() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var steel: Material = FighterProps.paint(&"whistle", Color("d8dce2"), 0.25, 0.8)
+	Toon.add(root, FighterProps.turned([Vector2(0, -0.013), Vector2(0.018, -0.013), Vector2(0.021, -0.009), Vector2(0.021, 0.009), Vector2(0.018, 0.013), Vector2(0, 0.013)], 18), steel, Vector3(0, -0.012, 0.040), Vector3.ONE, Vector3(0, 0, 90))
+	Toon.add(root, Toon.box(Vector3(0.024, 0.014, 0.042)), steel, Vector3(0, 0.002, 0.016))
+	return root
+
+
 ## A star of light with four rays, always turned to the camera.
 static func glint() -> MeshInstance3D:
 	var paint: ShaderMaterial = ShaderMaterial.new()
@@ -120,4 +129,6 @@ static func glint() -> MeshInstance3D:
 	star.mesh = quad
 	star.material_override = paint
 	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The mirror of the floor would show a dark square around light that is added.
+	star.layers = Studio.LAYER_STUDIO
 	return star

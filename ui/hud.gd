@@ -28,7 +28,7 @@ const NEWS: Dictionary[int, Array] = {
 
 ## When a blow does not stop him.
 const ARMOR_WORDS: Dictionary[StringName, String] = {
-	Fighters.MODI: "56 INCH!", Fighters.GANDHI: "AHIMSA!", Fighters.RAHUL: "NAHIN RUKUNGA!", Fighters.KEJRIWAL: "DHARNA!",
+	Fighters.MODI: "56 INCH!", Fighters.GANDHI: "AHIMSA!", Fighters.RAHUL: "NAHIN RUKUNGA!", Fighters.KEJRIWAL: "DHARNA!", Fighters.MAMATA: "CHOLBE NA!",
 }
 ## Under the finisher when nobody speaks: at first, and later.
 const FINISHER_LINES: Dictionary[StringName, Array] = {
@@ -36,13 +36,41 @@ const FINISHER_LINES: Dictionary[StringName, Array] = {
 	Fighters.GANDHI: ["Gandhi Ji ne ladne se mana kar diya...", "\"Maaf kar do Bapu! Ab kabhi nahi ladunga!\""],
 	Fighters.RAHUL: ["Rahul Ji ne aankh maari...", "\"Khatam! Tata! Bye bye!\""],
 	Fighters.KEJRIWAL: ["Kejriwal Ji ne muffler kas liya...", "\"Sab mile hue hain ji!\""],
+	Fighters.MAMATA: ["Mamata Ji ne kavita shuru kar di...", "\"Hamba hamba! Ramba ramba!\""],
 }
+
+## Moves whose name is shown to both players when they come.
+const POWERS: Array[int] = [Move.Id.SPECIAL, Move.Id.SPECIAL_FORWARD, Move.Id.SPECIAL_DOWN, Move.Id.SPECIAL_BACK, Move.Id.SPECIAL_CROWD]
+## What to do against what comes: [big word, small word, colour]
+const HELP: Dictionary[FightSim.Danger, Array] = {
+	FightSim.Danger.BLOCK: ["BLOCK!", "hold Block", Color("38bdf8")],
+	FightSim.Danger.GRAB: ["GRAB!", "press Grab or jump", Color("b07cff")],
+	FightSim.Danger.RUN_GRAB: ["JUMP!", "this cannot be blocked", Color("ff7a1a")],
+	FightSim.Danger.HELD: ["PRESS GRAB!", "to break free", Color("b07cff")],
+}
+const CALL_TIME: float = 1.3
+## First, second and third bar of everybody.
+const BAR_COLORS: Array[Color] = [Color("ff7a2a"), Color("38bdf8"), Color("c07cff")]
 
 var sim: FightSim
 var camera: Camera3D
 var names: Array[String] = []
-## Who plays a fighter, if that has to be said: "You", the friend's name, "Computer".
+## Who plays a fighter, if that has to be said: "You", the friend's name, the level.
 var tags: Array[String] = ["", ""]
+## Fighters that people at this device play; only they get warnings.
+var helped: Array[int] = []
+## Warnings stay below this height; the lesson has its words above.
+var help_top: float = 210.0
+
+var _danger: Array[FightSim.Danger] = [FightSim.Danger.NONE, FightSim.Danger.NONE]
+var _danger_time: Array[float] = [0.0, 0.0]
+var _call: Array[String] = ["", ""]
+var _call_time: Array[float] = [0.0, 0.0]
+## The bar whose move was asked for too early, it shakes.
+var _refused: Array[int] = [-1, -1]
+var _refused_time: Array[float] = [0.0, 0.0]
+## Since when each bar is full, INF while it is not: first fighter, then second.
+var _full_since: Array[float] = [INF, INF, INF, INF, INF, INF]
 
 ## Bars follow the real value slowly, so the loss can be seen.
 var _shown_health: Array[float] = [1000.0, 1000.0]
@@ -56,10 +84,13 @@ var _combo_age: Array[float] = [9.0, 9.0]
 var _line: String = ""
 var _line_who: int = 2
 var _line_time: float = 0.0
+## Height of the words during close-ups.
+const LOW: float = 0.7
 ## Knows where the camera hole is.
 var _frame: SafeFrame = SafeFrame.new()
 var _banner: String = ""
 var _banner_small: String = ""
+var _banner_height: float = 0.27
 var _banner_time: float = 0.0
 var _banner_age: float = 0.0
 var _news: String = NEWS_START
@@ -89,6 +120,9 @@ func _process(delta: float) -> void:
 	_line_time -= delta
 	_news_x -= delta * 150.0
 	for i: int in 2:
+		_look_for_danger(i, delta)
+		_call_time[i] -= delta
+		_refused_time[i] -= delta
 		_combo_time[i] -= delta
 		_combo_age[i] += delta
 		_shown_health[i] = move_toward(_shown_health[i], sim.fighters[i].health, delta * 420.0)
@@ -103,7 +137,7 @@ func on_event(event: Array) -> void:
 	var who: int = event[1]
 	match event[0]:
 		FightSim.Event.ROUND:
-			_say("ROUND %d" % event[2], "", 1.1)
+			_say("ROUND %d" % event[2], "", 1.1, LOW)
 		FightSim.Event.FIGHT:
 			_say("SHURU KARO!", "", 0.8)
 		FightSim.Event.HIT:
@@ -113,7 +147,14 @@ func on_event(event: Array) -> void:
 			_count_combo(who, 1 - who)
 			_pop("PATAK!", 1 - who, UiTheme.RED, 1.4)
 		FightSim.Event.BLOCK:
-			_pop("ROKA!", 1 - who, UiTheme.BLUE, 0.62, Look.SHIELD)
+			if event[4] == 1:
+				_pop("PERFECT!", 1 - who, UiTheme.YELLOW, 1.2, Look.SHIELD)
+			else:
+				_pop("ROKA!", 1 - who, UiTheme.BLUE, 0.62, Look.SHIELD)
+		FightSim.Event.SWING:
+			if event[2] in POWERS:
+				_call[who] = sim.defs[who].moves[event[2]].title.to_upper()
+				_call_time[who] = CALL_TIME
 		FightSim.Event.ARMOR:
 			_pop(ARMOR_WORDS[sim.defs[who].id], who, UiTheme.YELLOW, 1.05, Look.SHIELD)
 		FightSim.Event.COUNTER:
@@ -121,10 +162,13 @@ func on_event(event: Array) -> void:
 			_pop("PAKDA GAYA!", 1 - who, Color("8b3fe0"), 1.35)
 		FightSim.Event.REFLECT:
 			_pop("WAAPAS!", who, Color("8b3fe0"), 1.1, Look.SHIELD)
+		FightSim.Event.LOCKED:
+			_refused[who] = event[2]
+			_refused_time[who] = 0.35
 		FightSim.Event.ESCAPE:
 			_pop("CHHOOT GAYE!", who, Color.WHITE, 1.25, Look.PLAIN)
 		FightSim.Event.SUPER:
-			_say(sim.defs[who].moves[Move.Id.SUPER].title.to_upper() + "!", "", 1.0)
+			_say(sim.defs[who].moves[event[2]].title.to_upper().trim_suffix("!") + "!", "", 1.0, LOW)
 		FightSim.Event.KNOCK_OUT:
 			_say("K.O.!", "Khel khatam!", 1.6)
 		FightSim.Event.TIME_UP:
@@ -132,7 +176,7 @@ func on_event(event: Array) -> void:
 		FightSim.Event.FINISH_HIM:
 			_say("KHATAM KARO!", "Press SUPER for the finisher", 4.5)
 		FightSim.Event.FINISHER:
-			_say(sim.defs[who].finisher, "", 1.5)
+			_say(sim.defs[who].finisher, "", 1.5, LOW)
 		FightSim.Event.ROUND_WON:
 			if who == 2:
 				_say("DRAW", "", 1.6)
@@ -140,8 +184,34 @@ func on_event(event: Array) -> void:
 		_tell_news((NEWS[event[0]].pick_random() as String) % names[who])
 
 
-func _say(text: String, small: String, seconds: float) -> void:
+## A warning stays a moment, or nobody could read it.
+func _look_for_danger(i: int, delta: float) -> void:
+	_danger_time[i] -= delta
+	if not PlaySettings.warnings or i not in helped or sim.phase != FightSim.Phase.FIGHT:
+		_danger[i] = FightSim.Danger.NONE
+		return
+	var now: FightSim.Danger = sim.danger_for(i)
+	if now != FightSim.Danger.NONE:
+		_danger[i] = now
+		_danger_time[i] = 0.22
+	elif _danger_time[i] <= 0.0:
+		_danger[i] = FightSim.Danger.NONE
+
+
+## The button that beats what comes at fighter i now, or 0.
+func answer(i: int) -> int:
+	match _danger[i]:
+		FightSim.Danger.BLOCK:
+			return FightInput.BLOCK
+		FightSim.Danger.GRAB, FightSim.Danger.HELD:
+			return FightInput.GRAB
+	return 0
+
+
+## Close-ups of the camera show a face where the words usually are; LOW keeps it free.
+func _say(text: String, small: String, seconds: float, height: float = 0.27) -> void:
 	_banner = text
+	_banner_height = height
 	_banner_small = small
 	_banner_time = seconds
 	_banner_age = 0.0
@@ -191,6 +261,10 @@ func _draw() -> void:
 	_draw_player(0)
 	_draw_player(1)
 	_draw_clock()
+	for i: int in 2:
+		_draw_call(i)
+		_draw_guard(i)
+		_draw_help(i)
 	_draw_news()
 	if sim.phase == FightSim.Phase.FINISHER:
 		_draw_finisher()
@@ -198,6 +272,51 @@ func _draw() -> void:
 		_draw_line()
 	if _banner_time > 0.0:
 		_draw_banner()
+
+
+## The name of a power under the bars of who does it.
+func _draw_call(i: int) -> void:
+	if _call_time[i] <= 0.0:
+		return
+	var font: Font = UiTheme.heading()
+	var come: float = clampf((CALL_TIME - _call_time[i]) / 0.12, 0.0, 1.0) * clampf(_call_time[i] / 0.2, 0.0, 1.0)
+	var wide: float = font.get_string_size(_call[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+	var from: float = _edge(i) + (come - 1.0) * 160.0
+	var left: float = from if i == 0 else size.x - from - wide - 44.0
+	UiTheme.slab(self, Rect2(left, 132, wide + 44.0, 44), Color(Portraits.COLORS[sim.defs[i].id].darkened(0.25), 0.92 * come))
+	draw_string(font, Vector2(left + 26.0, 165), _call[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1, 1, 1, come))
+
+
+## A shield in front of whoever holds Block, so both see that only a grab helps now.
+func _draw_guard(i: int) -> void:
+	var fighter: FighterState = sim.fighters[i]
+	if fighter.act != FighterState.Act.GUARD and not (fighter.act == FighterState.Act.BLOCK and fighter.input & FightInput.BLOCK != 0):
+		return
+	var at: Vector2 = camera.unproject_position(Vector3((fighter.x + fighter.face * 420) / 1000.0, fighter.y / 1000.0 + 1.25, 0.0))
+	var fresh: bool = fighter.guard_age > 0 and fighter.guard_age <= FightSim.PERFECT_TICKS
+	UiTheme.draw_shield(self, at, 54.0, Color(UiTheme.YELLOW if fresh else UiTheme.BLUE, 0.7 if fresh else 0.5))
+
+
+## Above the head of the one in danger: what to do.
+func _draw_help(i: int) -> void:
+	if _danger[i] == FightSim.Danger.NONE:
+		return
+	var fighter: FighterState = sim.fighters[i]
+	var help: Array = HELP[_danger[i]]
+	var at: Vector2 = camera.unproject_position(Vector3(fighter.x / 1000.0, fighter.y / 1000.0 + 2.05, 0.0))
+	at = at.clamp(Vector2(130, help_top), Vector2(size.x - 130.0, size.y - 160.0))
+	var guards: bool = _danger[i] == FightSim.Danger.BLOCK and fighter.input & FightInput.BLOCK != 0
+	var beat: float = 1.0 if guards else 1.0 + 0.1 * sin(_clock * 22.0)
+	draw_set_transform(at, 0.0, Vector2.ONE * beat)
+	if guards:
+		UiTheme.draw_shield(self, Vector2(0, -10), 38.0, Toon.INK)
+		UiTheme.draw_shield(self, Vector2(0, -10), 31.0, Color.WHITE)
+	else:
+		UiTheme.slab(self, Rect2(-122, -34, 244, 92), help[2], 0.1)
+		UiTheme.slab(self, Rect2(-118, -30, 236, 84), Color(UiTheme.NIGHT, 0.94), 0.1)
+		UiTheme.draw_comic(self, help[0], Vector2(0, 16), 44, help[2])
+		UiTheme.draw_comic(self, help[1], Vector2(0, 42), 22, Color.WHITE, UiTheme.heading())
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_clock() -> void:
@@ -217,7 +336,7 @@ func _draw_clock() -> void:
 
 ## A dark band with the word, which slams down and leaves to the side.
 func _draw_banner() -> void:
-	var at: Vector2 = Vector2(size.x / 2.0, size.y * 0.29)
+	var at: Vector2 = Vector2(size.x / 2.0, size.y * _banner_height)
 	var come: float = clampf(_banner_age / 0.14, 0.0, 1.0)
 	var fade: float = clampf(_banner_time / 0.15, 0.0, 1.0)
 	var half: float = 62.0 * come * fade
@@ -254,19 +373,7 @@ func _draw_player(i: int) -> void:
 	_draw_bar(i, from, BAR_TOP - 6, width, BAR, _shown_health[i] / 1000.0, Color.WHITE, Color("ffd9d9"))
 	var bright: Color = Color("ff5a4a").lerp(Color.WHITE, _pulse() * 0.5) if low else Color("ffe45c")
 	_draw_bar(i, from, BAR_TOP - 6, width, BAR, fighter.health / 1000.0, bright, UiTheme.RED if low else Color("ff9d1a"))
-	# Power, fills towards the clock
-	var part_width: float = (width * 0.6 - 12.0) / 3.0
-	var full: bool = fighter.power >= FightSim.POWER_MAX
-	for part: int in 3:
-		var share: float = clampf((fighter.power - part * 100) / 100.0, 0.0, 1.0)
-		var x: float = from + part * (part_width + 6.0)
-		var glow: Color = UiTheme.BLUE if share >= 1.0 else UiTheme.BLUE.darkened(0.4)
-		if full:
-			glow = UiTheme.BLUE.lerp(Color.WHITE, 0.5 + 0.5 * sin(_clock * 10.0 - part))
-		_draw_bar(i, x, BAR_TOP + 56, part_width, 12, 1.0, Toon.INK, Toon.INK, 3.0)
-		_draw_bar(i, x, BAR_TOP + 56, part_width, 12, 1.0, Color("1c2547"), Color("131a36"))
-		if share > 0.0:
-			_draw_bar(i, x, BAR_TOP + 56, part_width * share, 12, 1.0, glow, glow.darkened(0.2))
+	_draw_small_bars(i, from, width)
 	# Name, who plays, danger
 	var x_text: float = from + 4.0
 	x_text = _write(i, names[i].to_upper(), x_text, 32, Color.WHITE) + 12.0
@@ -284,15 +391,75 @@ func _draw_player(i: int) -> void:
 		_draw_combo(i, edge)
 
 
+## The three bars of the fighter below the health. Full: it shines and its move is ready. Grey: its move
+## was used; it fills again over the grey.
+func _draw_small_bars(i: int, from: float, width: float) -> void:
+	var fighter: FighterState = sim.fighters[i]
+	var wide: float = (width * 0.78 - 20.0) / 3.0
+	var y: float = BAR_TOP + 57
+	for k: int in 3:
+		var bar: PowerBar = sim.defs[i].bars[k]
+		var value: float = fighter.bar(k) / float(FightSim.BAR_FULL)
+		var full: bool = value >= 1.0
+		var refused: bool = _refused[i] == k and _refused_time[i] > 0.0
+		var x: float = from + k * (wide + 10.0) + (sin(_clock * 60.0) * 4.0 if refused else 0.0)
+		var color: Color = BAR_COLORS[k]
+		if full:
+			var fresh: float = clampf(1.0 - (_clock - _full_since[i * 3 + k]) / 0.4, 0.0, 1.0)
+			_draw_bar(i, x, y, wide, 13, 1.0, Color(color, 0.55), Color(color, 0.55), 6.0 + fresh * 8.0)
+			color = color.lerp(Color.WHITE, maxf(fresh, 0.35 + 0.35 * sin(_clock * 11.0)))
+		elif _full_since[i * 3 + k] < _clock:
+			_full_since[i * 3 + k] = INF
+		if full and _full_since[i * 3 + k] == INF:
+			_full_since[i * 3 + k] = _clock
+		_draw_bar(i, x, y, wide, 13, 1.0, Toon.INK, Toon.INK, 3.0)
+		if fighter.is_used(k):
+			_draw_bar(i, x, y, wide, 13, 1.0, Color("9aa0b4"), Color("6c7288"))
+		else:
+			_draw_bar(i, x, y, wide, 13, 1.0, Color("1c2547"), Color("131a36"))
+		if value > 0.0:
+			_draw_bar(i, x, y, wide * value, 13, 1.0, color, color.darkened(0.3))
+		var words: Color = Color.WHITE if full else BAR_COLORS[k].lightened(0.35)
+		if refused:
+			words = UiTheme.RED
+		elif fighter.is_used(k) and not full:
+			words = Color("b4b9ca")
+		_draw_way(i, bar.opens, x + 7.0, y + 27.0, words)
+		_write(i, bar.title.to_upper(), x + 20.0, 21, words, BAR_TOP + 91)
+	if sim.super_ready(i):
+		_write(i, "SUPER!", from + width * 0.78 + 8.0, 30, UiTheme.YELLOW.lerp(Color.WHITE, _pulse()), BAR_TOP + 80)
+
+
+## A small sign for the direction that goes with Special: an arrow, or a dot for none.
+func _draw_way(i: int, opens: Move.Id, x: float, y: float, color: Color) -> void:
+	var at: Vector2 = Vector2(_side(i, x), y)
+	var way: Vector2 = Vector2.ZERO
+	match opens:
+		Move.Id.SPECIAL_DOWN:
+			way = Vector2.DOWN
+		Move.Id.SPECIAL_FORWARD:
+			way = Vector2(sim.fighters[i].face, 0)
+		Move.Id.SPECIAL_CROWD:
+			way = Vector2(-sim.fighters[i].face, 0)
+	if way == Vector2.ZERO:
+		draw_circle(at, 7.0, Toon.INK)
+		draw_circle(at, 4.5, color)
+		return
+	for size_: Array in [[11.0, Toon.INK], [7.5, color]]:
+		var r: float = size_[0]
+		var side: Vector2 = way.orthogonal() * r
+		draw_colored_polygon([at + way * r, at - way * r * 0.7 + side, at - way * r * 0.7 - side], size_[1])
+
+
 func _side(i: int, x: float) -> float:
 	return x if i == 0 else size.x - x
 
 
 ## Returns where the text ends, counted from the own side.
-func _write(i: int, words: String, x: float, font_size: int, color: Color) -> float:
+func _write(i: int, words: String, x: float, font_size: int, color: Color, y: float = BAR_TOP + 49) -> float:
 	var font: Font = UiTheme.heading()
 	var width: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	var at: Vector2 = Vector2(x if i == 0 else size.x - x - width, BAR_TOP + 49)
+	var at: Vector2 = Vector2(x if i == 0 else size.x - x - width, y)
 	draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 7, Toon.INK)
 	draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 	return x + width

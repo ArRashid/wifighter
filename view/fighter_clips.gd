@@ -1,11 +1,14 @@
 class_name FighterClips
 extends RefCounted
 ## The moves of all fighters: which clip there is for a name of art_source/CONTRACT.md,
-## and when it hits. A clip is looked for in fight_moves.glb first; what is not in there
+## and when it hits. A clip is looked for in fight_moves_2.glb and fight_moves.glb first; what is not in there
 ## comes from the free stand-ins below. Delete the stand-ins when all clips are made.
 
 const MOVES: String = "res://assets/characters/fight_moves.glb"
 const TIMING: String = "res://assets/characters/fight_moves.json"
+## Special moves of version 1.2; the file may be missing. A clip in here goes before one of the same name above.
+const MOVES_2: String = "res://assets/characters/fight_moves_2.glb"
+const TIMING_2: String = "res://assets/characters/fight_moves_2.json"
 const STANDIN_1: String = "res://assets/characters/standin_ual1.glb"
 const STANDIN_2: String = "res://assets/characters/standin_ual2.glb"
 const RATE: float = 60.0
@@ -28,7 +31,11 @@ const INSTEAD: Dictionary[StringName, StringName] = {
 	&"jump": &"idle", &"win_modi": &"talk", &"win_gandhi": &"pray", &"intro_modi": &"idle", &"intro_gandhi": &"idle_gandhi",
 	&"aloo": &"mic_drop", &"dash": &"jhappi", &"dash_hit": &"chest", &"escape_up": &"landing_up", &"machine": &"mic_drop", &"wink": &"talk",
 	&"cough": &"mic_drop", &"jhaadu": &"low_kick", &"dharna": &"chest", &"bijli": &"mic_drop", &"sab_mile": &"talk",
-	&"win_rahul": &"win_modi", &"win_kejriwal": &"win_modi",
+	&"uppercut": &"punch_2", &"spin_kick": &"kick", &"dash_punch": &"punch_2", &"flying_kick": &"kick", &"dash_forward": &"walk_forward",
+	&"dash_back": &"walk_back", &"godi_media": &"mic_drop", &"bhakt": &"dandi", &"penalty": &"kick", &"scooty": &"dash", &"cholbe_na": &"chest",
+	&"khela": &"kick", &"hamba": &"talk", &"win_mamata": &"win_modi", &"intro_mamata": &"idle",
+	&"launch": &"fall", &"fall_spin": &"fall", &"fall_fold": &"fall", &"fall_out": &"fall", &"fall_again": &"fall", &"chase": &"jump", &"chase_start": &"jump_start",
+	&"hit_spin": &"hit_heavy", &"win_rahul": &"win_modi", &"win_kejriwal": &"win_modi",
 }
 ## Name -> file, clip in it, first and last frame (-1: all of it), then for attacks `hit` and
 ## `hold`, both counted like the clip. `kick`: a leg is put to this height, as the library has no
@@ -139,17 +146,8 @@ static func reload() -> void:
 
 static func _load_all() -> void:
 	_loaded = true
-	var timing: Dictionary = _read_timing()
-	var made: Dictionary[StringName, Animation] = _animations(MOVES)
-	for name: StringName in made:
-		var clip: FighterClip = _make(name, made[name], {})
-		var times: Variant = timing.get(String(name))
-		if times is Dictionary:
-			clip.hit = clampf(float(times.get("hit", clip.hit * RATE)) / RATE, 0.0, clip.length)
-			clip.hold = clampf(float(times.get("hold", clip.hit * RATE)) / RATE, clip.hit, clip.length)
-			clip.length = clampf(float(times.get("end", clip.length * RATE)) / RATE, clip.hold, clip.length)
-			for entry: Array in times.get("stick", []):
-				clip.stick.append(Vector3(entry[0] / RATE, entry[1], entry[2]))
+	_load_made(MOVES, TIMING)
+	_load_made(MOVES_2, TIMING_2)
 	var files: Array[Dictionary] = [{}, {}, {}]
 	for name: StringName in STANDINS:
 		if _clips.has(name):
@@ -160,6 +158,24 @@ static func _load_all() -> void:
 			files[file] = _animations(STANDIN_1 if file == 1 else STANDIN_2)
 		if files[file].has(StringName(entry["clip"])):
 			_make(name, files[file][StringName(entry["clip"])], entry).standin = true
+
+
+## Clips made for this game, with their times.
+static func _load_made(path: String, timing_path: String) -> void:
+	var timing: Dictionary = _read_timing(timing_path)
+	var made: Dictionary[StringName, Animation] = _animations(path)
+	for name: StringName in made:
+		var clip: FighterClip = _make(name, made[name], {})
+		var times: Variant = timing.get(String(name))
+		if times is Dictionary:
+			if times.get("loop", false):
+				clip.loop = true
+				clip.animation.loop_mode = Animation.LOOP_LINEAR
+			clip.hit = clampf(float(times.get("hit", clip.hit * RATE)) / RATE, 0.0, clip.length)
+			clip.hold = clampf(float(times.get("hold", clip.hit * RATE)) / RATE, clip.hit, clip.length)
+			clip.length = clampf(float(times.get("end", clip.length * RATE)) / RATE, clip.hold, clip.length)
+			for entry: Array in times.get("stick", []):
+				clip.stick.append(Vector3(entry[0] / RATE, entry[1], entry[2]))
 
 
 static func _make(name: StringName, animation: Animation, entry: Dictionary) -> FighterClip:
@@ -242,7 +258,7 @@ static func _animations(path: String) -> Dictionary[StringName, Animation]:
 	return found
 
 
-static func _read_timing() -> Dictionary:
+static func _read_timing(path: String) -> Dictionary:
 	# Loaded as a resource, so that it is also found in the exported game.
-	var file: JSON = load(TIMING) as JSON if ResourceLoader.exists(TIMING) else null
+	var file: JSON = load(path) as JSON if ResourceLoader.exists(path) else null
 	return file.data if file != null and file.data is Dictionary else {}

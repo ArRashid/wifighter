@@ -2,6 +2,7 @@ extends SceneTree
 ## Runs tests/test_*.gd. Exits 1 on a failed check or any engine error.
 ## All:  godot --headless --path . --script tests/run_tests.gd
 ## One:  godot --headless --path . --script tests/run_tests.gd -- test_net
+## Part: godot --headless --path . --script tests/run_tests.gd -- test_fight.test_dash
 
 class ErrorCatcher extends Logger:
 	var errors: PackedStringArray = []
@@ -22,7 +23,8 @@ func _initialize() -> void:
 	for file: String in DirAccess.get_files_at("res://tests"):
 		if not file.begins_with("test_") or not file.ends_with(".gd") or file == "test_case.gd":
 			continue
-		if not only.is_empty() and not only.has(file.get_basename()):
+		var name: String = file.get_basename()
+		if not only.is_empty() and not Array(only).any(func(each: String) -> bool: return each.get_slice(".", 0) == name):
 			continue
 		var script: GDScript = load("res://tests/" + file)
 		if script == null or not script.can_instantiate():
@@ -31,6 +33,8 @@ func _initialize() -> void:
 			continue
 		for method: Dictionary in script.get_script_method_list():
 			if not (method["name"] as String).begins_with("test_"):
+				continue
+			if not only.is_empty() and not only.has(name) and not only.has(name + "." + method["name"]):
 				continue
 			catcher.errors.clear()
 			var test: TestCase = script.new()

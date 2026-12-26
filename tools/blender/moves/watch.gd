@@ -27,6 +27,18 @@ const SCENES: Dictionary[String, Array] = {
 	"crouch": ["", 2000, 60, [[2, D, 40]], []],
 	"punch": ["", 1000, 40, [[2, P, 2]], []],
 	"punch_2": ["", 1000, 70, [[2, P, 2], [12, P, 2]], []],
+	"dash_forward": ["", 3600, 40, [[2, R, 2], [6, R, 2]], []],
+	"dash_back": ["", 1200, 40, [[2, L, 2], [6, L, 2]], []],
+	"dash_punch": ["", 2400, 70, [[2, R, 2], [6, R, 2], [14, P, 2]], []],
+	"flying_kick": ["", 2700, 100, [[2, R, 2], [6, R, 2], [14, K, 2]], []],
+	"flying_miss": ["", 5000, 70, [[2, R, 2], [6, R, 2], [14, K, 2]], []],
+	"uppercut": ["", 900, 130, [[2, P, 2], [14, P, 2], [30, P, 2]], []],
+	"air_combo": ["", 900, 130, [[2, P, 2], [14, P, 2], [30, P, 2], [48, U, 8], [66, P, 2], [84, K, 2]], []],
+	"spin_kick": ["", 900, 120, [[2, K, 2], [22, K, 2]], []],
+	"spin_miss": ["", 900, 120, [[2, K, 2], [22, K, 2]], [[20, L, 90]]],
+	"knock_out": ["", 1100, 100, [[2, K, 2]], []],
+	"knock_out_punch": ["", 1000, 100, [[2, P, 2]], []],
+	"stand_up": ["", 900, 160, [[2, K, 2], [22, K, 2]], []],
 	"combo": ["", 900, 110, [[2, P, 2], [14, P, 2], [28, K, 2]], []],
 	"kick": ["", 1200, 60, [[2, K, 2]], []],
 	"low_punch": ["", 1000, 50, [[2, D, 40], [8, P | D, 2]], []],
@@ -157,9 +169,9 @@ func _play(scene: String, who: StringName, side: int, folder: String, draw: bool
 		sim.phase = FightSim.Phase.FIGHT
 	sim.fighters[0].x = -int(plan[1]) / 2
 	sim.fighters[1].x = int(plan[1]) / 2
-	for fighter: FighterState in sim.fighters:
-		fighter.power = 300
-	if scene in ["finish", "win"]:
+	sim.fill_bars(0)
+	sim.fill_bars(1)
+	if scene in ["finish", "win", "knock_out", "knock_out_punch"]:
 		sim.fighters[side].wins = 1 if scene == "finish" else 0
 		sim.fighters[1 - side].health = 1
 	var parent: Node = _stage if draw else root

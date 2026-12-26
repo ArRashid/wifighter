@@ -8,6 +8,8 @@ var plate: PanelContainer
 var content: VBoxContainer
 ## Back key and gamepad B close it. A result has to be answered instead.
 var closes: bool = true
+## A dialog opened from this one, over it.
+var above: Dialog
 
 var _heading: String
 var _wide: float
@@ -47,17 +49,36 @@ func _ready() -> void:
 
 ## Keys and gamepad need a place to start; a finger does not.
 func focus_first() -> void:
-	if DisplayServer.is_touchscreen_available():
-		return
-	for each: Node in content.find_children("*", "Button", true, false):
-		if not (each as Button).disabled:
-			(each as Button).grab_focus(true)
-			return
+	PadFocus.first_button(content)
+
+
+## Covers this dialog until the other is closed.
+func open_above(next: Dialog) -> void:
+	above = next
+	plate.hide()
+	next.closed.connect(func() -> void:
+		above = null
+		plate.show()
+		focus_first())
+	add_child(next)
+
+
+## Back key: only the topmost dialog closes.
+func go_back() -> void:
+	if above != null:
+		above.go_back()
+	else:
+		close()
 
 
 func close() -> void:
 	closed.emit()
 	queue_free()
+
+
+func _input(event: InputEvent) -> void:
+	if above == null:
+		PadFocus.wake(event, plate, focus_first)
 
 
 func _unhandled_input(event: InputEvent) -> void:

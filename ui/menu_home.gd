@@ -10,20 +10,25 @@ var _quit_asked: float = -9.0
 
 
 func _ready() -> void:
-	var left: VBoxContainer = UiTheme.column(11)
+	var left: VBoxContainer = UiTheme.column(9)
 	left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
 	left.custom_minimum_size.x = 430
 	left.offset_left = 22
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(left)
 	var logo: Logo = Logo.new()
-	logo.custom_minimum_size = Vector2(430, 160)
+	logo.custom_minimum_size = Vector2(430, 212)
 	left.add_child(logo)
-	_add(left, "Friend battle", "Fight a friend on the same Wi-Fi or hotspot.", menu.open_friends, true)
-	_add(left, "Fight the computer", "Best of 3 against Easy, Medium or Hard.", menu.choose_fighters.bind(MatchSetup.Mode.COMPUTER))
-	_add(left, "Practice", "Try moves and combos without a clock.", menu.choose_fighters.bind(MatchSetup.Mode.PRACTICE))
-	if not OS.has_feature("mobile"):
-		_add(left, "Two players", "Both on this PC, with keys or gamepads.", menu.choose_fighters.bind(MatchSetup.Mode.TWO_PLAYERS))
+	_add(left, "Friend Battle", "Fight a friend on the same Wi-Fi.", Sign.WIFI, menu.open_friends, true)
+	_add(left, "Solo", "You against a rival. Best of 3.", Sign.FIST, menu.choose_fighters.bind(MatchSetup.Mode.COMPUTER))
+	_add(left, "Tournament", "One cup, many rivals.", Sign.CUP, func() -> void: menu.open_dialog(TournamentPanel.new()))
+	_entries[-1].badge = "COMING SOON"
+	_add(left, "Training", "Learn to fight, or practise freely.", Sign.TARGET, menu.open_training)
+	if not OS.has_feature("mobile") or Input.get_connected_joypads().size() > 1:
+		_add(left, "Two Players", "Both on this device.", Sign.TWO, menu.choose_fighters.bind(MatchSetup.Mode.TWO_PLAYERS))
+	if _entries.size() > 4: # Five ways to play need the room.
+		logo.custom_minimum_size.y = 158
+		left.add_theme_constant_override("separation", 7)
 	_hint = UiTheme.text("", 23)
 	_hint.hide()
 	left.add_child(_hint)
@@ -31,10 +36,13 @@ func _ready() -> void:
 	corner.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	corner.grow_horizontal = GROW_DIRECTION_BEGIN
 	add_child(corner)
+	var chip: ProfileChip = ProfileChip.new()
+	chip.pressed.connect(func() -> void: menu.open_dialog(ProfilePanel.new()))
 	_update = UiTheme.button("", menu.open_update, true)
 	_update.custom_minimum_size = Vector2(210, 54)
 	_update.font_size = 28
 	corner.add_child(_update)
+	corner.add_child(chip)
 	var small: Array[Array] = [["Moves", func() -> void: menu.open_dialog(MovesPanel.new(MatchSetup.fighters[0]))],
 			["Settings", func() -> void: menu.open_dialog(SettingsPanel.new(menu.open_update))]]
 	if not OS.has_feature("mobile"):
@@ -59,18 +67,19 @@ func _show_update(updater: Updater) -> void:
 		_update.text = "Update to %s" % updater.release.version
 
 
-func _add(to: Container, words: String, hint: String, action: Callable, main: bool = false) -> void:
+func _add(to: Container, words: String, hint: String, picture: int, action: Callable, main: bool = false) -> void:
 	var button: GameButton = UiTheme.button(words, action, main)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.note = hint
-	button.custom_minimum_size.y = 90 if main else 80
+	button.sign_kind = picture
+	button.custom_minimum_size.y = 84 if main else 72
 	button.font_size = 44 if main else 36
 	to.add_child(button)
 	_entries.append(button)
 
 
 func focus_first() -> void:
-	if not DisplayServer.is_touchscreen_available():
+	if PadFocus.is_wanted():
 		_entries[0].grab_focus()
 
 

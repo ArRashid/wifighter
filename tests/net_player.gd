@@ -25,7 +25,7 @@ func play(tree: SceneTree, role: String, port: int, speed: float, matches: int, 
 	var facts: Dictionary = {matches = []}
 	tree.change_scene_to_file("res://ui/menu.tscn")
 	await _until(func() -> bool: return tree.current_scene != null and tree.current_scene.is_node_ready(), "menu")
-	await _press("Friend battle")
+	await _press("Friend Battle")
 	await _until(func() -> bool: return tree.current_scene is FriendScreen, "friend screen")
 	if role == "host":
 		await _press("Host a fight")
@@ -52,7 +52,7 @@ func play(tree: SceneTree, role: String, port: int, speed: float, matches: int, 
 		await tree.create_timer(1.0).timeout
 		await _press("Leave")
 	elif problem == "":
-		await _until(func() -> bool: return tree.current_scene is Fight and _button("Friend battle") != null, "hears that the host left", 15.0)
+		await _until(func() -> bool: return tree.current_scene is Fight and _button("Friend Battle") != null, "hears that the host left", 15.0)
 		await _save("left")
 	facts["problem"] = problem
 	Engine.physics_ticks_per_second = 60

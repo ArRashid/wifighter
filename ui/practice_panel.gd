@@ -1,6 +1,6 @@
 class_name PracticePanel
 extends Control
-## Practice tools: what the opponent does, endless power, hit boxes, moves and timing.
+## Practice tools: what the opponent does, full bars, hit boxes, moves and timing.
 
 signal restart_wanted
 
@@ -8,6 +8,8 @@ var sim: FightSim
 var dummy: Dummy
 var camera: Camera3D
 var show_boxes: bool = false
+## During a lesson only the lesson speaks.
+var quiet: bool = false
 
 var _plate: PanelContainer = UiTheme.panel(UiTheme.BLUE, 16.0)
 var _advantage: String = "-"
@@ -28,7 +30,7 @@ func _ready() -> void:
 	var column: VBoxContainer = UiTheme.column(10)
 	_plate.add_child(column)
 	_add_line(column, "Opponent", Dummy.NAMES, dummy.task, func(at: int) -> void: dummy.task = at as Dummy.Task)
-	_add_line(column, "Endless power", ["Off", "On"], int(sim.endless_power), _set_power)
+	_add_line(column, "Full bars", ["Off", "On"], int(sim.endless_power), _set_power)
 	_add_line(column, "Hit boxes", ["Off", "On"], int(show_boxes), func(at: int) -> void: show_boxes = at == 1)
 	var middle: GameButton = UiTheme.button("Back to the middle", func() -> void: restart_wanted.emit())
 	middle.custom_minimum_size.y = 50
@@ -84,6 +86,8 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if quiet:
+		return
 	if not _plate.visible:
 		for k: int in _history.size():
 			draw_string_outline(UiTheme.heading(), Vector2(30, 330 + k * 25), _history[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, Toon.INK)
@@ -111,7 +115,9 @@ func _draw_box(box: Rect2i, color: Color) -> void:
 func _set_power(at: int) -> void:
 	sim.endless_power = at == 1
 	for fighter: FighterState in sim.fighters:
-		fighter.power = FightSim.POWER_MAX if sim.endless_power else 0
+		for k: int in 3:
+			fighter.set_bar(k, FightSim.BAR_FULL if sim.endless_power else FightSim.BAR_START)
+			fighter.set_used(k, false)
 
 
 func _as_text(input: int) -> String:
@@ -119,7 +125,7 @@ func _as_text(input: int) -> String:
 	var names: Dictionary[int, String] = {
 		FightInput.UP: "Up", FightInput.DOWN: "Down", FightInput.LEFT: "Left", FightInput.RIGHT: "Right",
 		FightInput.PUNCH: "PUNCH", FightInput.KICK: "KICK", FightInput.SPECIAL: "SPECIAL",
-		FightInput.GRAB: "GRAB", FightInput.SUPER: "SUPER",
+		FightInput.GRAB: "GRAB", FightInput.SUPER: "SUPER", FightInput.DASH: "DASH", FightInput.BLOCK: "BLOCK",
 	}
 	for bit: int in names:
 		if input & bit:

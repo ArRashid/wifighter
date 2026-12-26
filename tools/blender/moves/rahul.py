@@ -1,9 +1,9 @@
 """The clips of Rahul Ji: light on his feet, always about to run. See clips.py for the common moves and rig.keyed for the words."""
 import numpy as np
-from clips import STAND, UPRIGHT, clip, over, run
+from clips import STAND, UPRIGHT, clip, march, over, run
 from rig import keyed, smooth_step
 
-DASH = 0.092
+DASH, WALK = 0.092, 0.054
 LIGHT = over(STAND, hips=(-0.02, 0.862, -0.015), hr=(-40, 3, 0), ch=(-30, 6, 1), hd=(-6, 1, 0),
              lh=("w", 0.12, 1.335, 0.40), rh=("w", -0.13, 1.27, 0.25), lf=(0.09, 0, 0.29, -16, 6, 0), rf=(-0.13, 0, -0.23, -56, 26, 0))
 
@@ -22,6 +22,17 @@ def idle_rahul(rig, src):
                           lf=(0.09, 0, 0.29, -16, 16, 0), rf=(-0.13, 0, -0.23, -56, 36, 0))),
             (f + 20, dict(lh=("w", 0.115, 1.36, 0.395), rh=("w", -0.135, 1.295, 0.255)))]
     return keyed(rig, keys + [(72, {})], LIGHT, loop=True)
+
+
+@clip(loop=True, free="")
+def walk_forward_rahul(rig, src):
+    """He has walked from one end of the country to the other: long springy steps, arms that swing, chest open."""
+    n = 26
+    base = over(LIGHT, hr=(-26, 3, 0), ch=(-20, 6, 0), lg=(0.7, 0), rg=(0.7, 0), lf=(0.085, 0, 0.0, -8, 0, 0), rf=(-0.09, 0, 0.0, -20, 0, 0))
+    keys = march(rig, n, 12, (0, 13), 0.03, WALK, 4, base, low=0.822, high=0.888, height=0.10, roll=3, turn=9)
+    for f, side in ((2, 1), (15, -1)):
+        keys[f].update(lh=(0.21, -0.17 - 0.06 * side, 0.17 - 0.17 * side), rh=(-0.21, -0.17 + 0.06 * side, 0.15 + 0.17 * side), le=(0.5, -0.7, -0.8), re=(-0.5, -0.7, -0.8))
+    return keyed(rig, sorted(keys.items()), base, loop=True)
 
 
 @clip(times=(15, 17, 44), free="l")

@@ -2,7 +2,7 @@
 gandhi.py. See clips.py for the common moves and rig.keyed for the words."""
 import numpy as np
 import clips as common
-from clips import LYING, STAND, UPRIGHT, clip, over
+from clips import LYING, STAND, UPRIGHT, clip, march, over
 from gandhi import pole
 from rig import keyed, smooth_step
 
@@ -108,6 +108,17 @@ def dharna(rig, src):
 
 # His narrow chest is higher under the hand than that of the others.
 BELLY = 0.045
+
+
+@clip(loop=True, free="")
+def walk_forward_kejriwal(rig, src):
+    """Short quick steps close to the floor, shoulders up in the muffler, both hands ready to explain something."""
+    n = 20
+    base = over(MODEST, hips=(-0.02, 0.84, -0.01), hr=(-30, 6, 0), ch=(-22, 15, 0), hd=(-6, -1, 0), lc=(8, 0), rc=(8, 0), lf=(0.075, 0, 0.0, -10, 0, 0), rf=(-0.085, 0, 0.0, -26, 0, 0))
+    keys = march(rig, n, 11, (0, 10), 0.02, 0.048, 7, base, low=0.808, high=0.846, height=0.045, roll=3, turn=5)
+    for f, side in ((3, 1), (13, -1)):
+        keys[f].update(lh=("w", 0.12, 1.14, 0.29 - 0.05 * side), rh=("w", -0.13, 1.10, 0.22 + 0.05 * side))
+    return keyed(rig, sorted(keys.items()), base, loop=True)
 
 
 def hand_higher(rig, keys, old=None, **more):

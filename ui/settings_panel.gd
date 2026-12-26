@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends Dialog
-## Sound, touch buttons, vibration. The same in the menu and during a pause.
+## Sound, controls, camera. The same in the menu and during a pause.
 
 const SOUNDS: Array[Array] = [
 	[SoundSettings.VOICE, "Voices"], [SoundSettings.FIGHT, "Effects"], [SoundSettings.MUSIC, "Music"]]
@@ -12,10 +12,7 @@ func _init(check_updates: Callable = Callable()) -> void:
 	PlaySettings.load_once()
 	for entry: Array in SOUNDS:
 		_add_volume(entry[0], entry[1])
-	_add_choice("Touch buttons", PlaySettings.SIZE_NAMES, PlaySettings.button_size,
-			func(at: int) -> void: PlaySettings.button_size = at)
-	_add_choice("Vibration", ["Off", "On"], int(PlaySettings.vibration),
-			func(at: int) -> void: PlaySettings.vibration = at == 1)
+	_line("Controls").add_child(_wide_button("Touch buttons and gamepad", func() -> void: open_above(ControlsPanel.new())))
 	_add_choice("Camera shake", ["Off", "On"], int(PlaySettings.shaking),
 			func(at: int) -> void: PlaySettings.shaking = at == 1)
 	if Updater.is_offered():
@@ -32,6 +29,14 @@ func _init(check_updates: Callable = Callable()) -> void:
 func close() -> void:
 	PlaySettings.save()
 	super.close()
+
+
+func _wide_button(words: String, action: Callable) -> GameButton:
+	var button: GameButton = UiTheme.button(words, action)
+	button.custom_minimum_size.y = 52
+	button.font_size = 28
+	button.size_flags_horizontal = SIZE_EXPAND_FILL
+	return button
 
 
 func _line(words: String) -> HBoxContainer:

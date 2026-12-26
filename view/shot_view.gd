@@ -1,12 +1,15 @@
 class_name ShotView
 extends Node3D
-## Looks of one flying thing. Sound wave and salt are built here, the others have files of their own.
+## Looks of one flying thing. Each kind has a file of its own.
 
 var kind: Move.Shot
 var _crowd: CrowdView
 var _potatoes: PotatoShot
 var _bolt: BoltShot
+var _ball: BallShot
 var _cough: CoughCloud
+var _wave: WaveShot
+var _salt: SaltShot
 ## For the cough: ticks since it is over, below 0 while it flies, and how big it is.
 var _gone: float = -1.0
 var _age: float = 0.0
@@ -19,12 +22,24 @@ func _init(shot_kind: Move.Shot, half: float, high: float, hits: int = 1, low: f
 	_hits = hits
 	match kind:
 		Move.Shot.WAVE:
-			_build_wave(half, high)
+			_wave = WaveShot.new(half, low, high)
+			add_child(_wave)
+			_add_word("MITRON!", int(100.0 * half / 0.25), Color("ffe27a"), Vector3(-half * 0.6, high + half * 2.0, 0.1))
 		Move.Shot.SALT:
-			_build_salt(half)
-		Move.Shot.CROWD:
-			_crowd = CrowdView.new()
+			_salt = SaltShot.new(half, high)
+			add_child(_salt)
+		Move.Shot.CROWD, Move.Shot.MEDIA, Move.Shot.BHAKT:
+			_crowd = CrowdView.new(kind)
 			add_child(_crowd)
+			if kind == Move.Shot.MEDIA:
+				_add_word("BREAKING!", 84, Color.WHITE, Vector3(-0.1, 2.25, -0.2))
+				_word.outline_modulate = Color("d0141c")
+				_word.outline_size = 34
+			elif kind == Move.Shot.BHAKT:
+				_add_word("WAAH! WAAH!", 92, Color("ffd24a"), Vector3(-0.1, 2.22, -0.2))
+		Move.Shot.BALL, Move.Shot.BIG_BALL:
+			_ball = BallShot.new(kind == Move.Shot.BIG_BALL, half, low, high)
+			add_child(_ball)
 		Move.Shot.POTATO, Move.Shot.GOLD:
 			_potatoes = PotatoShot.new(kind == Move.Shot.GOLD, half, low, high)
 			add_child(_potatoes)
@@ -42,14 +57,21 @@ func animate(shot: ShotState, clock: float, delta: float) -> void:
 	scale.x = signf(shot.speed)
 	if _word != null:
 		# Letters must not be mirrored.
+		_word.visible = true
 		_word.scale = Vector3(scale.x, 1, 1) * (1.0 + 0.06 * sin(clock * 38.0))
 	if _crowd != null:
 		_crowd.position.x = 0.0
 		_crowd.show_state(shot, _hits, delta)
+	if _wave != null:
+		_wave.animate(shot)
+	if _salt != null:
+		_salt.animate(shot)
 	if _potatoes != null:
 		_potatoes.animate(shot, shot.with_power == 1, clock, _hits)
 	if _bolt != null:
 		_bolt.animate(shot)
+	if _ball != null:
+		_ball.animate(shot, clock, _hits)
 	if _cough != null:
 		_gone = -1.0
 		_age = shot.age
@@ -59,8 +81,16 @@ func animate(shot: ShotState, clock: float, delta: float) -> void:
 
 ## Called when the fight no longer knows this shot. True when it can be taken away.
 func leave(delta: float) -> bool:
+	if _word != null:
+		_word.visible = false
 	if _crowd != null:
 		return _crowd.leave(delta)
+	if _ball != null:
+		return _ball.leave(delta)
+	if _wave != null:
+		return _wave.leave(delta)
+	if _salt != null:
+		return _salt.leave(delta)
 	if _potatoes != null:
 		return _potatoes.leave(delta)
 	if _bolt != null:
@@ -72,69 +102,17 @@ func leave(delta: float) -> bool:
 	return true
 
 
-func _build_wave(half: float, high: float) -> void:
-	var paint: ShaderMaterial = ShaderMaterial.new()
-	paint.shader = preload("res://view/shot_wave.gdshader")
-	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2(half * 4.6, half * 4.6)
-	# The bright front of the wave is where the rules hit.
-	Toon.add(self, quad, paint, Vector3(-half * 1.2, high - 0.2, 0.05))
+func _add_word(text: String, size: int, color: Color, at: Vector3) -> void:
 	_word = Label3D.new()
-	_word.text = "MITRON!"
+	_word.text = text
 	_word.font = preload("res://assets/fonts/Bangers-Regular.ttf")
-	_word.font_size = int(100.0 * half / 0.25)
+	_word.font_size = size
 	_word.pixel_size = 0.003
 	_word.outline_size = 22
 	_word.outline_modulate = Toon.INK
-	_word.modulate = Color("ffe27a")
-	_word.position = Vector3(-half * 0.6, high + half * 2.0, 0.1)
+	_word.modulate = color
+	_word.position = at
 	add_child(_word)
-
-
-## A handful of salt: fine grains, some lumps and a cloud of dust behind.
-func _build_salt(half: float) -> void:
-	var dust: StandardMaterial3D = Toon.glow(Color(0.93, 0.96, 1.0, 0.42))
-	dust.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	dust.albedo_texture = soft_spot()
-	dust.vertex_color_use_as_albedo = true
-	var puff: QuadMesh = QuadMesh.new()
-	puff.size = Vector2.ONE * half * 1.7
-	puff.material = dust
-	var cloud: CPUParticles3D = _salt_part(puff, 30, 0.45, half * 0.5)
-	cloud.initial_velocity_max = 0.7
-	cloud.scale_amount_min = 0.5
-	add_child(cloud)
-	var white: StandardMaterial3D = StandardMaterial3D.new()
-	white.albedo_color = Color(0.95, 0.97, 1.0)
-	white.roughness = 0.25
-	white.emission_enabled = true
-	white.emission = Color(0.4, 0.42, 0.46)
-	for lump: bool in [false, true]:
-		var grain: BoxMesh = BoxMesh.new()
-		grain.size = Vector3.ONE * (0.035 if lump else 0.016)
-		grain.material = white
-		var grains: CPUParticles3D = _salt_part(grain, 24 if lump else 170, 0.38, half * 0.8)
-		grains.initial_velocity_min = 0.4
-		grains.initial_velocity_max = 1.7
-		grains.gravity = Vector3(0, -4, 0)
-		grains.angle_max = 360.0
-		grains.scale_amount_min = 0.4
-		add_child(grains)
-
-
-func _salt_part(mesh: Mesh, amount: int, life: float, wide: float) -> CPUParticles3D:
-	var part: CPUParticles3D = CPUParticles3D.new()
-	part.mesh = mesh
-	part.amount = amount
-	part.lifetime = life
-	part.preprocess = life
-	part.position = Vector3(0, 0.22, 0)
-	part.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	part.emission_sphere_radius = wide
-	part.direction = Vector3(0.3, 1, 0)
-	part.spread = 60.0
-	part.gravity = Vector3.ZERO
-	return part
 
 
 static func soft_spot() -> GradientTexture2D:

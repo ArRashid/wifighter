@@ -1,6 +1,6 @@
 class_name Studio
 extends Node3D
-## The news studio of AAJ TAK-TAK. The set and its light come from Blender (assets/studio/build),
+## The news studio of KAL TAK ("until tomorrow", an invented channel). The set and its light come from Blender (assets/studio/build),
 ## moving things are shaders. Call `react` with each event of the fight.
 
 const SET: PackedScene = preload("res://assets/studio/set.glb")
@@ -32,6 +32,9 @@ const FLOOR: Rect2 = Rect2(-16, -9, 32, 16)
 const OPERATOR: Vector3 = Vector3(6.6, 0, -3.15)
 const HUSH_TIME: float = 2.6
 const FLASH_FADE: float = 3.2
+## The usual colours of the picture; `grade` changes them with the mood.
+const CONTRAST: float = 1.06
+const SATURATION: float = 1.08
 
 enum Line { LIVE, WHO_WINS, BRAWL, BIG_NEWS, DANGAL, OVER, LAST_ROUND, RATINGS }
 const IDLE_LINES: Array[int] = [Line.LIVE, Line.WHO_WINS, Line.DANGAL, Line.RATINGS]
@@ -45,6 +48,7 @@ var alarm: float = 0.0
 var flash: float = 0.0
 var hush: float = 0.0
 
+var _look: Environment = Environment.new()
 var _materials: Dictionary[String, ShaderMaterial] = {}
 var _rims: Array[DirectionalLight3D] = []
 var _mirror: StudioMirror
@@ -172,12 +176,39 @@ func _process(delta: float) -> void:
 		material.set_shader_parameter(&"flash", flash)
 		material.set_shader_parameter(&"hush", hush)
 	var red: Color = Color("ff3038")
-	_rims[0].light_color = Color("a9c8ff").lerp(red, alarm * 0.7)
-	_rims[1].light_color = Color("ffd2b0").lerp(red, alarm * 0.7)
+	_rims[0].light_color = Color("b4eef0").lerp(red, alarm * 0.7)
+	_rims[1].light_color = Color("ffd0a0").lerp(red, alarm * 0.7)
 	var real: Camera3D = get_viewport().get_camera_3d()
 	if _mirror != null and real != null:
 		real.cull_mask &= ~LAYER_MIRROR
 		_mirror.follow(real, get_viewport().get_visible_rect().size)
+
+
+## Colours by the mood: hard and pale when somebody is beaten, cooler around a Super, warm for the winner.
+func grade(sim: FightSim) -> void:
+	var contrast: float = CONTRAST
+	var color: float = SATURATION
+	var step: float = 0.06
+	var bright: float = 1.0
+	if EffectVeil.impact_of(sim) > 0 and PlaySettings.shaking:
+		contrast = 1.5
+		bright = 0.78
+		color = 0.0
+		step = 1.0
+	elif sim.phase == FightSim.Phase.FINISH:
+		contrast = 1.12
+		color = 0.85
+	elif sim.phase == FightSim.Phase.ROUND_END or sim.phase == FightSim.Phase.MATCH_END:
+		var fresh: bool = sim.phase == FightSim.Phase.ROUND_END and sim.phase_tick < 50
+		contrast = 1.14 if fresh else 1.05
+		color = 0.6 if fresh else 1.18
+	elif CameraShots.star_of(sim) >= 0:
+		contrast = 1.14
+		color = 1.2
+		step = 0.2
+	_look.adjustment_brightness = bright
+	_look.adjustment_contrast = lerpf(_look.adjustment_contrast, contrast, step)
+	_look.adjustment_saturation = lerpf(_look.adjustment_saturation, color, step)
 
 
 # --- Building ---------------------------------------------------------------
@@ -193,8 +224,8 @@ func _add_lights() -> void:
 	if mirror_on:
 		_light(Vector3(-46, 32, 0), Color("fff0dc"), 1.1, LAYER_FIGHT).layers = LAYER_MIRROR
 	# Rims: from behind on both sides, so the bodies stand out from the wall.
-	_rims.append(_light(Vector3(-28, 148, 0), Color("a9c8ff"), 2.3, LAYER_FIGHT))
-	_rims.append(_light(Vector3(-24, -142, 0), Color("ffd2b0"), 1.7, LAYER_FIGHT))
+	_rims.append(_light(Vector3(-28, 148, 0), Color("b4eef0"), 2.3, LAYER_FIGHT))
+	_rims.append(_light(Vector3(-24, -142, 0), Color("ffd0a0"), 1.7, LAYER_FIGHT))
 
 
 func _light(turn: Vector3, color: Color, energy: float, on_layers: int) -> DirectionalLight3D:
@@ -211,11 +242,11 @@ func _light(turn: Vector3, color: Color, energy: float, on_layers: int) -> Direc
 
 func _add_world() -> void:
 	var world: WorldEnvironment = WorldEnvironment.new()
-	var look: Environment = Environment.new()
+	var look: Environment = _look
 	look.background_mode = Environment.BG_COLOR
-	look.background_color = Color("05070f")
+	look.background_color = Color("07050e")
 	look.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	look.ambient_light_color = Color("aab4e0")
+	look.ambient_light_color = Color("b4b2dc")
 	look.ambient_light_energy = 0.42
 	look.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	look.tonemap_exposure = 1.05
@@ -226,6 +257,9 @@ func _add_world() -> void:
 	look.glow_bloom = 0.0
 	look.glow_hdr_threshold = 0.95
 	look.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	look.adjustment_enabled = true
+	look.adjustment_contrast = CONTRAST
+	look.adjustment_saturation = SATURATION
 	world.environment = look
 	add_child(world)
 

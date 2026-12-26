@@ -1,0 +1,12 @@
+New since 1.1.0:
+
+- New fighter: Mamata Ji
+- Godi Media and a fan crowd for Modi Ji
+- Three own power bars for every fighter: a full bar opens one power, all three open the Super
+- Dash, uppercut, spinning kick, air combos
+- Block button, warnings, Learn to Fight
+- New logo, menu, studio, camera and effects
+- Level, titles and achievements
+- Touch buttons can be moved, better gamepad support
+
+Friend battles need this version on both phones.

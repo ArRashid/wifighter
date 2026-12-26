@@ -48,7 +48,7 @@ func _match(k: int) -> Dictionary:
 				rows[i].end = voices._now - start
 				return)
 	var ids: Array[StringName] = Fighters.ALL
-	var sim: FightSim = FightSim.new(ids[k % 4], ids[(k + 1 + k / 4) % 4])
+	var sim: FightSim = FightSim.new(ids[k % ids.size()], ids[(k + 1 + k / ids.size()) % ids.size()])
 	var level: int = k % 3
 	var players: Array[Computer] = [Computer.new(level, 0, k * 2 + 1), Computer.new(level, 1, k * 2 + 2)]
 	var events: Array = []
@@ -67,8 +67,8 @@ func _match(k: int) -> Dictionary:
 			after += 1
 		else:
 			if k % 4 == 3 and sim.phase == FightSim.Phase.INTRO:
-				for fighter: FighterState in sim.fighters:
-					fighter.power = FightSim.POWER_MAX
+				sim.fill_bars(0)
+				sim.fill_bars(1)
 			sim.step(players[0].input(sim), players[1].input(sim))
 			hear.call()
 			ear.watch(sim)

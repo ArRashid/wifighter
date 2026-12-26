@@ -14,8 +14,9 @@ const SECOND: Dictionary[StringName, Array] = {
 		[Color("d2553a"), [Rect2(0.0, 0.46, 0.665, 0.54)]],
 		[Color("3a66b4"), [Rect2(0.0, 0.0, 0.667, 0.456), Rect2(0.668, 0.652, 0.332, 0.256),
 			Rect2(0.900, 0.910, 0.100, 0.090), Rect2(0.805, 0.930, 0.050, 0.060)]]],
+	Fighters.MAMATA: [[Color("7fb59a"), Part.BLUE]],
 }
-enum Part { ORANGE, WHITE }
+enum Part { ORANGE, WHITE, BLUE }
 const SMALL: int = 256
 
 static var _line: StandardMaterial3D
@@ -101,6 +102,9 @@ static func _dye(material: BaseMaterial3D, rows: Array) -> void:
 					part = maxf(part, 1.0 if place.has_point(spot) else 0.0)
 			elif row[1] == Part.WHITE:
 				part = smoothstep(0.45, 0.62, color.v) * (1.0 - smoothstep(0.14, 0.24, color.s))
+			elif row[1] == Part.BLUE:
+				# Border and blouse; the shadows of the white cloth are only a little blue.
+				part = smoothstep(0.18, 0.34, color.s) * smoothstep(0.50, 0.55, color.h) * (1.0 - smoothstep(0.70, 0.75, color.h))
 			else:
 				# The only strong orange in the picture.
 				part = smoothstep(0.55, 0.75, color.s) * (1.0 - smoothstep(0.10, 0.14, color.h)) * smoothstep(0.2, 0.34, color.v)

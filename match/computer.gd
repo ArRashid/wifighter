@@ -11,7 +11,7 @@ const NAMES: Array[String] = ["Easy", "Medium", "Hard"]
 ##   block   defends when it sees an attack in time      height  blocks low and high correctly
 ##   chain   goes on with a combo   punish  hits back after a missed attack
 ##   escape  gets out of a grab     attack  attacks when close, instead of moving about
-##   power   spends the power bar well
+##   power   uses full bars well
 const SKILLS: Dictionary[Level, Dictionary] = {
 	Level.EASY: {delay = 24, pause = 33, block = 0.38, height = 0.62, chain = 0.38, punish = 0.22, escape = 0.14, attack = 0.5, power = 0.3},
 	Level.MEDIUM: {delay = 19, pause = 29, block = 0.46, height = 0.7, chain = 0.48, punish = 0.33, escape = 0.22, attack = 0.54, power = 0.4},
@@ -58,8 +58,12 @@ var _held: bool = false
 ## Ticks until it presses Grab to get free; below 0 it will not.
 var _escape_in: int = 0
 var _wants_air_hit: bool = false
+## Has jumped after an opponent it launched.
+var _air_combo: bool = false
 ## Ticks of guessed blocking: quick punches come faster than anyone can see them.
 var _careful: int = 0
+## The way of a double tap that is half done.
+var _tap_way: int = 0
 ## Style: a fighter with a counter move keeps the distance and waits, others walk in.
 var _patient: bool = false
 ## His low special takes several hits and answers afterwards.
@@ -77,7 +81,7 @@ func _init(level: Level, player: int = 1, seed_: int = 0) -> void:
 func input(sim: FightSim) -> int:
 	_look(sim)
 	var own: FighterState = sim.fighters[me]
-	_patient = sim.defs[me].moves[Move.Id.SPECIAL_DOWN].counter_to > 0
+	_patient = sim.defs[me].moves[Move.Id.SPECIAL_DOWN].counter_to > 20
 	_sturdy = sim.defs[me].moves[Move.Id.SPECIAL_DOWN].armor_hits > 1
 	_close = sim.defs[me].moves[Move.Id.PUNCH].reach + 180
 	if sim.phase == FightSim.Phase.FINISH:
@@ -94,6 +98,10 @@ func input(sim: FightSim) -> int:
 		_go_on(sim, own)
 		return _keep_holding(sim)
 	_chained = Move.Id.NONE
+	if own.is_free():
+		_air_combo = false
+	if own.act == FighterState.Act.DASH:
+		return _from_dash(sim, own)
 	if own.act == FighterState.Act.AIR:
 		_strike_from_air(sim, own)
 		return _keep_holding(sim)
@@ -112,6 +120,13 @@ func input(sim: FightSim) -> int:
 		if _gap(sim) < 1500 and not _can_punish(seen, _gap(sim)):
 			return _away(sim) | (FightInput.DOWN if _guards_low else 0)
 		_careful = 0
+	if _hold <= 0 and _tap_way != 0:
+		# Let go for a moment, then the same way again.
+		if _bits != 0:
+			_press(0, 3)
+		else:
+			_press(_tap_way, 3)
+			_tap_way = 0
 	if _hold <= 0 and own.is_free():
 		_decide(sim, own, seen)
 	return _keep_holding(sim)
@@ -147,7 +162,7 @@ func _notice(sim: FightSim, seen: Sight) -> void:
 		var low: bool = seen.move.level == Move.Level.LOW
 		_guards_low = low if _roll("height") else not low
 		_hops = _guards and seen.move.shot != Move.Shot.NONE and seen.move.rank < 5 and _dice.randf() < 0.3
-		_counters = (_patient or _sturdy) and _guards and not _hops and _dice.randf() < 0.45
+		_counters = (_patient or _sturdy) and sim.is_ready(me, Move.Id.SPECIAL_DOWN) and _guards and not _hops and _dice.randf() < 0.45
 	elif not attacks:
 		_threat = Move.Id.NONE
 	_last_act = seen.act
@@ -212,7 +227,7 @@ func _expected_shots(own: FighterState, seen: Sight) -> Array[Vector2i]:
 		var flying: int = seen.tick + delay - seen.move.startup
 		if flying >= 0:
 			var way: int = 1 if own.x >= seen.x else -1
-			var from: int = -1500 if seen.move.shot == Move.Shot.CROWD else 650
+			var from: int = -1500 if seen.move.is_crowd() else 650
 			found.append(Vector2i(seen.x + way * (from + seen.move.shot_speed * flying), way * seen.move.shot_speed))
 	return found
 
@@ -275,8 +290,10 @@ func _decide(sim: FightSim, own: FighterState, seen: Sight) -> void:
 		if _roll("block"):
 			_answer_jump(sim)
 		return
-	if own.power >= FightSim.POWER_MAX and gap < MIDDLE and _dice.randf() < 0.12 * (skill["power"] as float):
-		_press(FightInput.SUPER, 2)
+	if sim.super_ready(me) and gap < MIDDLE and _dice.randf() < 0.12 * (skill["power"] as float):
+		_super(sim, 2)
+	elif _dice.randf() < 0.45 * (skill["power"] as float) and _use_bar(sim, gap):
+		return
 	elif gap <= _close:
 		_act_close(sim, own)
 	elif gap <= MIDDLE:
@@ -286,6 +303,10 @@ func _decide(sim: FightSim, own: FighterState, seen: Sight) -> void:
 
 
 func _act_close(sim: FightSim, own: FighterState) -> void:
+	# Grabs beat a guard, so nobody can hide behind the Block button for ever.
+	if _sights[0].act == FighterState.Act.GUARD and _dice.randf() < 0.45:
+		_press(FightInput.GRAB, 2)
+		return
 	if not _roll("attack"):
 		if _roll("block"):
 			_be_careful(sim)
@@ -293,7 +314,7 @@ func _act_close(sim: FightSim, own: FighterState) -> void:
 			_press(_away(sim), _dice.randi_range(8, 20))
 		return
 	if _patient and _dice.randf() < 0.16:
-		_special(own, FightInput.DOWN)
+		_special(sim, FightInput.DOWN)
 		return
 	var dice: float = _dice.randf()
 	if dice < 0.38:
@@ -307,7 +328,7 @@ func _act_close(sim: FightSim, own: FighterState) -> void:
 	elif dice < 0.92:
 		_press(FightInput.GRAB, 2)
 	else:
-		_special(own, FightInput.DOWN)
+		_special(sim, FightInput.DOWN)
 
 
 func _act_middle(sim: FightSim, own: FighterState) -> void:
@@ -315,9 +336,11 @@ func _act_middle(sim: FightSim, own: FighterState) -> void:
 	var sweep: Move = sim.defs[me].moves[Move.Id.SPECIAL_FORWARD]
 	# A good opponent blocks a sweep it has seen before, so the long kick has to help.
 	if _patient and _gap(sim) < sweep.reach + 150 and dice < 0.36 - 0.3 * (skill["chain"] as float):
-		_special(own, _toward(sim))
+		_special(sim, _toward(sim))
 	elif _patient and _gap(sim) < 1550 and dice < 0.3:
 		_press(FightInput.KICK, 2)
+	elif dice < 0.12:
+		_dash(_toward(sim))
 	elif dice < 0.42:
 		_press(_toward(sim), _dice.randi_range(8, 18))
 	elif dice < 0.54:
@@ -326,19 +349,23 @@ func _act_middle(sim: FightSim, own: FighterState) -> void:
 	elif dice < 0.68:
 		_press(FightInput.KICK if _gap(sim) < _close + 280 else _toward(sim), 6)
 	elif dice < 0.78:
-		_special(own, _toward(sim))
+		_special(sim, _toward(sim))
 	elif dice < 0.86:
-		_special(own, 0)
+		_shoot(sim, own)
+	elif dice < 0.9:
+		_dash(_away(sim))
 	elif dice < 0.95:
 		_press(_away(sim), _dice.randi_range(6, 16))
 
 
 func _act_far(sim: FightSim, own: FighterState) -> void:
 	var dice: float = _dice.randf()
-	if dice < 0.62:
+	if dice < 0.28:
+		_dash(_toward(sim))
+	elif dice < 0.62:
 		_press(_toward(sim), _dice.randi_range(14, 30))
 	elif dice < 0.86:
-		_special(own, 0)
+		_shoot(sim, own)
 	elif dice < 0.93:
 		_press(FightInput.UP | _toward(sim), 3)
 
@@ -352,14 +379,14 @@ func _can_punish(seen: Sight, gap: int) -> bool:
 
 
 func _punish(sim: FightSim, own: FighterState, gap: int) -> void:
-	if own.power >= FightSim.POWER_MAX and _patient and _roll("power"):
-		_press(FightInput.SUPER, 2)
+	if sim.super_ready(me) and _patient and _roll("power"):
+		_super(sim, 2)
 	elif gap < _close:
 		_press(FightInput.PUNCH, 2)
 	elif gap < _close + 280:
 		_press(FightInput.KICK, 2)
 	elif sim.defs[me].moves[Move.Id.SPECIAL_FORWARD].reach > gap:
-		_special(own, _toward(sim))
+		_special(sim, _toward(sim))
 	else:
 		_press(_toward(sim), 3)
 
@@ -369,17 +396,42 @@ func _answer_jump(sim: FightSim) -> void:
 		_guards = true
 		_guards_low = false
 		_press(_away(sim), 16)
-	elif _patient or _dice.randf() < 0.5:
+	elif sim.is_ready(me, Move.Id.SPECIAL_DOWN) and (_patient or _dice.randf() < 0.5):
 		_press(FightInput.DOWN | FightInput.SPECIAL, 2)
 	else:
 		_press(FightInput.KICK, 2)
 
 
 func _strike_from_air(sim: FightSim, own: FighterState) -> void:
+	if _air_combo:
+		if own.air_used == 0 and own.tick >= 3:
+			_let_go()
+			_press(FightInput.PUNCH, 2)
+		return
 	if own.air_used == 0 and own.vy < -40 and _wants_air_hit and _gap(sim) < 1250:
 		_wants_air_hit = false
 		_let_go()
 		_press(FightInput.KICK if _dice.randf() < 0.7 else FightInput.PUNCH, 2)
+
+
+## Runs in with a blow, or simply arrives.
+func _from_dash(sim: FightSim, own: FighterState) -> int:
+	if own.tick == FightSim.DASH_FREE and _gap(sim) < 1700:
+		_let_go()
+		var dice: float = _dice.randf()
+		if dice < 0.45:
+			_press(FightInput.PUNCH, 2)
+		elif dice < 0.75:
+			_press(FightInput.KICK, 2)
+		elif dice < 0.85:
+			_press(FightInput.GRAB, 2)
+	return _keep_holding(sim)
+
+
+## Two quick taps, as a player does it.
+func _dash(way: int) -> void:
+	_press(way, 2)
+	_tap_way = way
 
 
 ## Combos: after a touch the next stronger move, decided once for each move.
@@ -388,18 +440,22 @@ func _go_on(sim: FightSim, own: FighterState) -> void:
 	if own.move == Move.Id.SPECIAL_DOWN and _patient and sim.freeze > 0 and _chained != own.move:
 		_chained = own.move
 		_let_go()
-		if own.power >= FightSim.POWER_MAX and _roll("power"):
-			_press(FightInput.SUPER, 3)
+		if sim.super_ready(me) and _roll("power"):
+			_super(sim, 3)
 		elif _roll("chain"):
-			_press(_toward(sim) | FightInput.SPECIAL, 3)
+			_special(sim, _toward(sim))
 		return
+	if _air_combo and own.y > 0 and own.move == Move.Id.AIR_PUNCH and own.contact == 1 and _chained != own.move:
+		_chained = own.move
+		_let_go()
+		_press(FightInput.KICK, 3)
 	if own.contact == 0 or own.y > 0 or _chained == own.move:
 		return
 	_chained = own.move
 	var hit: bool = own.contact == 1
-	if hit and own.power >= FightSim.POWER_MAX and own.move in [Move.Id.KICK, Move.Id.SPECIAL_DOWN, Move.Id.PUNCH_2] and _roll("power"):
+	if hit and sim.super_ready(me) and own.move in [Move.Id.KICK, Move.Id.KICK_2, Move.Id.SPECIAL_DOWN, Move.Id.PUNCH_2] and _roll("power"):
 		_let_go()
-		_press(FightInput.SUPER, 3)
+		_super(sim, 3)
 		return
 	if not _roll("chain") or (not hit and _dice.randf() < 0.45):
 		return
@@ -407,19 +463,60 @@ func _go_on(sim: FightSim, own: FighterState) -> void:
 	match own.move:
 		Move.Id.PUNCH, Move.Id.LOW_PUNCH:
 			_press(FightInput.PUNCH, 3)
+		Move.Id.DASH_PUNCH:
+			_press(FightInput.PUNCH, 3)
+		Move.Id.PUNCH_3:
+			if hit:
+				_air_combo = true
+				_press(FightInput.UP | _toward(sim), 3)
+		Move.Id.PUNCH_2 when _dice.randf() < 0.4:
+			_press(FightInput.PUNCH, 3)
 		Move.Id.PUNCH_2:
 			_press((FightInput.DOWN if _dice.randf() < 0.35 else 0) | FightInput.KICK, 3)
-		Move.Id.KICK, Move.Id.LOW_KICK:
+		Move.Id.KICK when hit and _dice.randf() < 0.5:
+			_press(FightInput.KICK, 3)
+		Move.Id.KICK, Move.Id.LOW_KICK, Move.Id.KICK_2:
 			# Slow and open to a counter-attack when blocked.
 			if hit:
-				_special(own, _toward(sim) if _patient else FightInput.DOWN)
+				_special(sim, _toward(sim) if _patient else FightInput.DOWN)
 
 
-## Keeps the button down for the strong version if there is power to spend.
-func _special(own: FighterState, way: int) -> void:
-	var saves: bool = _roll("power")
-	var strong: bool = own.power >= FightSim.POWER_PART and not saves and _dice.randf() < 0.45
-	_press(way | FightInput.SPECIAL, FightSim.POWER_TICK + 3 if strong else 3)
+## Something that flies; some fighters have two of them.
+func _shoot(sim: FightSim, own: FighterState) -> void:
+	var other: bool = sim.defs[me].moves.has(Move.Id.SPECIAL_BACK) and _dice.randf() < 0.4
+	_special(sim, _away(sim) if other else 0)
+
+
+func _super(_sim: FightSim, ticks: int) -> void:
+	_press(FightInput.SUPER, ticks)
+
+
+## A move whose bar is not full is locked: then a plain blow, or a step nearer.
+func _special(sim: FightSim, way: int) -> void:
+	if sim.is_ready(me, sim.special_of(me, way)):
+		_press(way | FightInput.SPECIAL, 3)
+	elif _gap(sim) < _close + 280:
+		_press(FightInput.KICK, 2)
+	else:
+		_press(_toward(sim), 6)
+
+
+## Takes a full bar that fits the distance. True if there was one.
+func _use_bar(sim: FightSim, gap: int) -> bool:
+	var ways: Array[int] = []
+	if gap > 900:
+		ways.append_array([0, _away(sim)])
+	if gap < sim.defs[me].moves[Move.Id.SPECIAL_FORWARD].reach + 900:
+		ways.append(_toward(sim))
+	if gap < _close:
+		ways.append(FightInput.DOWN)
+	ways = ways.filter(func(way: int) -> bool:
+		var id: Move.Id = sim.special_of(me, way)
+		return sim.defs[me].bar_of(id) >= 0 and sim.is_ready(me, id))
+	if ways.is_empty():
+		return false
+	_special(sim, ways[_dice.randi() % ways.size()])
+	return true
 
 
 func _finish(sim: FightSim, own: FighterState) -> int:
@@ -439,6 +536,7 @@ func _press(bits: int, ticks: int) -> void:
 func _let_go() -> void:
 	_bits = 0
 	_hold = 0
+	_tap_way = 0
 
 
 ## While a hit freezes the picture nothing is read for good, so the time does not count.

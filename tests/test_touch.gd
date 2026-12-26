@@ -70,6 +70,18 @@ func test_stick_and_slide_between_buttons() -> void:
 	equal(pad.bits, 0, "all released")
 
 
+func test_two_flicks_are_a_dash() -> void:
+	await _open()
+	var sim: FightSim = FightSim.new(Fighters.MODI, Fighters.GANDHI, true)
+	var home: Vector2 = pad._home()
+	_touch(0, home)
+	for out: bool in [true, false, true]:
+		_drag(0, home + Vector2(90 if out else 0, 0))
+		for i: int in 4:
+			sim.step(pad.bits, 0)
+	equal(sim.fighters[0].act, FighterState.Act.DASH, "act")
+
+
 func test_super_only_when_ready() -> void:
 	await _open()
 	_touch(1, pad.place_of(FightInput.SUPER))
@@ -86,3 +98,37 @@ func test_buttons_do_not_overlap() -> void:
 		for b: int in range(a + 1, ids.size()):
 			var room: float = pad.place_of(ids[a]).distance_to(pad.place_of(ids[b]))
 			check(room > TouchPad.BUTTONS[ids[a]][1] + TouchPad.BUTTONS[ids[b]][1] + 4.0, "%d and %d" % [ids[a], ids[b]])
+
+
+func test_tap_shorter_than_a_tick() -> void:
+	await _open()
+	_touch(1, pad.place_of(FightInput.PUNCH))
+	_touch(1, pad.place_of(FightInput.PUNCH), false)
+	equal(pad.bits, 0, "over")
+	equal(pad.take(), FightInput.PUNCH, "still counts")
+	equal(pad.take(), 0, "once")
+
+
+func test_base_follows_a_long_push() -> void:
+	await _open()
+	var home: Vector2 = pad._home()
+	_touch(0, home)
+	_drag(0, home + Vector2(200, 0))
+	_drag(0, home + Vector2(20, 0))
+	equal(pad.bits, FightInput.LEFT, "turns back without crossing the old middle")
+
+
+func test_buttons_can_be_moved() -> void:
+	await _open()
+	pad.editing = true
+	var from: Vector2 = pad.place_of(FightInput.GRAB)
+	for target: Vector2 in [from + Vector2(-10, -40), pad.place_of(FightInput.PUNCH)]:
+		var touch: InputEventScreenTouch = InputEventScreenTouch.new()
+		touch.position = pad.place_of(FightInput.GRAB)
+		touch.pressed = true
+		pad._input(touch)
+		_drag(0, target)
+		_touch(0, target, false)
+	check(pad.place_of(FightInput.GRAB).distance_to(from + Vector2(-10, -40)) < 2.0, "moved, but not onto another button")
+	PlaySettings.places.clear()
+	check(pad.place_of(FightInput.GRAB).distance_to(from) < 1.0, "usual place")

@@ -20,8 +20,8 @@ SAMPLES = int(ARGS[2]) if len(ARGS) > 2 else 128
 MIDDLE_Z, RADIUS = 6.0, 14.0
 FLOOR = (-16.0, 16.0, -9.0, 7.0)
 S, C, RAD = math.sin, math.cos, math.radians
-SKY, RED, WHITE = 0.0, 0.5, 1.0
-GLOW = {SKY: (0.25, 0.45, 1.0), RED: (1.0, 0.06, 0.09), WHITE: (0.85, 0.92, 1.0)}
+TEAL, GOLD, WHITE = 0.0, 0.5, 1.0
+GLOW = {TEAL: (0.03, 0.85, 0.8), GOLD: (1.0, 0.5, 0.06), WHITE: (0.95, 0.95, 0.92)}
 
 
 def v(x, y, z):
@@ -201,19 +201,19 @@ def shine(name, color, power):
     return material
 
 
-NAVY = paint("navy", (0.055, 0.075, 0.17))
-SLATE = paint("slate", (0.105, 0.125, 0.19))
-FIN = paint("fin", (0.15, 0.17, 0.25))
+PLUM = paint("plum", (0.085, 0.05, 0.15))
+SLATE = paint("slate", (0.125, 0.105, 0.19))
+FACET = paint("facet", (0.2, 0.16, 0.29))
 BLACK = paint("black", (0.022, 0.024, 0.032))
 STEEL = paint("steel", (0.32, 0.34, 0.39))
 DARK_STEEL = paint("dark steel", (0.11, 0.115, 0.135))
 PALE = paint("pale", (0.55, 0.58, 0.66))
-GLASS = paint("glass", (0.05, 0.065, 0.14))
-CRIMSON = paint("crimson", (0.32, 0.02, 0.035))
+GLASS = paint("glass", (0.03, 0.085, 0.1))
+AMBER = paint("amber", (0.6, 0.27, 0.02))
 PAPER = paint("paper", (0.75, 0.74, 0.7))
-CARPET = paint("carpet", (0.085, 0.1, 0.19))
-LAMPS = {k: shine(f"glow{k}", GLOW[k], p) for k, p in ((SKY, 7.0), (RED, 6.0), (WHITE, 7.0))}
-SCREEN = shine("screen", (0.32, 0.12, 0.3), 1.1)
+CARPET = paint("carpet", (0.05, 0.115, 0.13))
+LAMPS = {k: shine(f"glow{k}", GLOW[k], p) for k, p in ((TEAL, 6.5), (GOLD, 6.5), (WHITE, 7.0))}
+SCREEN = shine("screen", (0.1, 0.3, 0.32), 1.1)
 NOTHING = bpy.data.materials.new("beam")
 
 
@@ -223,15 +223,25 @@ def strip_arc(form, a0, a1, y, height, r, kind):
 
 def build_wall(form, strips, screens):
     form.arc(-66, 66, 0, 2.3, RADIUS, SLATE)
-    form.arc(-66, 66, 2.3, 8.0, RADIUS + 0.05, NAVY)
-    # Fins catch the light of the strips above and below.
-    for k in range(-26, 27):
-        angle = k * 2.5
-        form.block(angle - 0.42, angle + 0.42, 0.16, 2.12, RADIUS - 0.2, RADIUS, FIN, 5.0)
+    form.arc(-66, 66, 2.3, 8.0, RADIUS + 0.05, PLUM)
+    # A folded wall of large diamonds: every side catches the strips above and below differently.
+    half, low, high, deep = 2.75, 0.16, 2.12, RADIUS - 0.24
+    for k in range(-12, 12):
+        a = k * half * 2 + half
+        left, right, top, foot = ring(a - half, 1.14), ring(a + half, 1.14), ring(a, high), ring(a, low)
+        tip = ring(a, 1.14, deep)
+        for one, two in ((left, foot), (foot, right), (right, top), (top, left)):
+            form.face([one, two, tip], FACET)
+        for side in (-1, 1):
+            edge = ring(a + side * half, 1.14, RADIUS - 0.03)
+            for y, end in ((high, top), (low, foot)):
+                corner = ring(a + side * half, y, RADIUS - 0.13)
+                order = [end, edge, corner] if (side > 0) == (y == high) else [end, corner, edge]
+                form.face(order, FACET)
     form.block(-66, 66, 0.0, 0.14, RADIUS - 0.3, RADIUS, DARK_STEEL)
     form.block(-66, 66, 2.14, 2.34, RADIUS - 0.34, RADIUS, DARK_STEEL)
-    strip_arc(strips, -66, 66, 0.142, 0.03, RADIUS - 0.24, SKY)
-    strip_arc(strips, -66, 66, 2.215, 0.035, RADIUS - 0.345, RED)
+    strip_arc(strips, -66, 66, 0.142, 0.03, RADIUS - 0.24, TEAL)
+    strip_arc(strips, -66, 66, 2.215, 0.035, RADIUS - 0.345, GOLD)
     # The main screen, then three guests on each side.
     form.block(-14.1, 14.1, 2.36, 4.98, RADIUS - 0.18, RADIUS, BLACK)
     screens.arc(-13.7, 13.7, 2.46, 4.88, RADIUS - 0.2, SCREEN, 2.0, (0, 0, 0, 1))
@@ -247,13 +257,13 @@ def build_wall(form, strips, screens):
             for edge in (-0.6, 0.6):
                 a = side * angle + edge
                 strips.face([ring(a - 0.07, 0.2, 13.24), ring(a + 0.07, 0.2, 13.24), ring(a + 0.07, 5.2, 13.24), ring(a - 0.07, 5.2, 13.24)],
-                        LAMPS[SKY], False, (SKY, 0, 0, 1), [(0, 0), (0, 1), (1, 1), (1, 0)])
+                        LAMPS[TEAL], False, (TEAL, 0, 0, 1), [(0, 0), (0, 1), (1, 1), (1, 0)])
         # Wings: tall panels that step towards the camera.
         for k in range(4):
             a = side * (48.4 + k * 4.6)
             form.block(a - 1.9, a + 1.9, 2.5, 6.4, RADIUS - 0.25 - 0.12 * k, RADIUS, SLATE if k % 2 else GLASS)
             strips.face([ring(a - 1.95, 2.6, 13.6 - 0.12 * k), ring(a - 1.85, 2.6, 13.6 - 0.12 * k), ring(a - 1.85, 6.3, 13.6 - 0.12 * k), ring(a - 1.95, 6.3, 13.6 - 0.12 * k)],
-                    LAMPS[SKY], False, (SKY, 0, 0, 1), [(0, 0), (0, 1), (1, 1), (1, 0)])
+                    LAMPS[TEAL], False, (TEAL, 0, 0, 1), [(0, 0), (0, 1), (1, 1), (1, 0)])
     form.block(-46, 46, 5.12, 5.42, RADIUS - 0.6, RADIUS, DARK_STEEL)
     strip_arc(strips, -44.5, 44.5, 5.17, 0.05, RADIUS - 0.62, WHITE)
     for y in (5.9, 6.5, 7.1):
@@ -264,15 +274,15 @@ def build_desk(form, strips, screens):
     form.disc((0, -5.4), 3.7, 2.0, 0, 0.17, -100, 100, DARK_STEEL, 40, CARPET)
     form.disc((0, -5.4), 3.2, 1.6, 0.17, 0.34, -100, 100, DARK_STEEL, 40, CARPET)
     strips.disc((0, -5.4), 3.712, 2.012, 0.125, 0.155, -88, 88, LAMPS[WHITE], 36, color=(WHITE, 0, 0, 1))
-    strips.disc((0, -5.4), 3.212, 1.612, 0.295, 0.325, -88, 88, LAMPS[RED], 36, color=(RED, 0, 0, 1))
+    strips.disc((0, -5.4), 3.212, 1.612, 0.295, 0.325, -88, 88, LAMPS[GOLD], 36, color=(GOLD, 0, 0, 1))
     middle = (0, -5.5)
     form.disc(middle, 2.0, 1.12, 0.34, 0.46, -88, 88, BLACK, 30, taper=0.97)
     form.disc(middle, 2.02, 1.14, 0.46, 1.27, -88, 88, GLASS, 30, taper=0.93)
     form.disc(middle, 2.2, 1.3, 1.31, 1.38, -92, 92, PALE, 34, PALE, inner=0.52)
     form.disc(middle, 2.12, 1.23, 1.27, 1.31, -92, 92, BLACK, 34)
     form.disc(middle, 2.2 * 0.52, 1.3 * 0.52, 1.38, 1.31, -92, 92, PALE, 20)
-    strips.disc(middle, 2.14, 1.25, 1.275, 1.3, -88, 88, LAMPS[RED], 30, color=(RED, 0, 0, 1))
-    strips.disc(middle, 2.0, 1.12, 0.462, 0.482, -86, 86, LAMPS[SKY], 30, color=(SKY, 0, 0, 1))
+    strips.disc(middle, 2.14, 1.25, 1.275, 1.3, -88, 88, LAMPS[GOLD], 30, color=(GOLD, 0, 0, 1))
+    strips.disc(middle, 2.0, 1.12, 0.462, 0.482, -86, 86, LAMPS[TEAL], 30, color=(TEAL, 0, 0, 1))
     for a in (-60, -34, 34, 60):
         x, z = S(RAD(a)) * 2.02, -5.5 + C(RAD(a)) * 1.13
         form.box(v(x, 0.88, z), (0.05, 0.74, 0.05), PALE, math.atan2(S(RAD(a)) / 2.02, C(RAD(a)) / 1.13))
@@ -284,7 +294,7 @@ def build_desk(form, strips, screens):
     form.box(v(-0.70, top + 0.12, -4.5), (0.34, 0.22, 0.014), DARK_STEEL, 0.25, 0.3)
     for k in range(4):
         form.box(v(0.55 + 0.05 * k, top + 0.006 + 0.004 * k, -4.6 + 0.02 * k), (0.21, 0.004, 0.29), PAPER, 0.2 * k - 0.3)
-    form.rod(v(1.02, top, -4.75), v(1.02, top + 0.11, -4.75), 0.042, CRIMSON, 10, caps=True)
+    form.rod(v(1.02, top, -4.75), v(1.02, top + 0.11, -4.75), 0.042, AMBER, 10, caps=True)
     for x in (-0.16, 0.16):
         form.rod(v(x * 1.3, top, -4.42), v(x, top + 0.24, -4.55), 0.008, BLACK, 5)
         form.rod(v(x, top + 0.24, -4.55), v(x * 0.85, top + 0.31, -4.64), 0.024, BLACK, 8, caps=True)
@@ -347,20 +357,35 @@ def build_rig(form, strips, beams):
         form.box(base + Vector((0, 0, 0.05)), (0.8, 0.1, 0.8), BLACK)
         for y in (3.9, 4.6):
             at = base + Vector((-side * 0.3, -0.1, y))
-            lamp(form, strips, beams, at, v(side * 1.5, 0.5, -2.6), 0.9, y > 4, SKY)
+            lamp(form, strips, beams, at, v(side * 1.5, 0.5, -2.6), 0.9, y > 4, TEAL)
     for a in (-38, -29, -20, -11, -3.7, 3.7, 11, 20, 29, 38):
         at = ring(a, 4.72, r)
-        lamp(form, strips, beams, at, v(at.x * 0.55, 0.0, -2.6 if abs(a) > 5 else -3.6), 1.15, abs(a) not in (3.7, 29), WHITE if abs(a) != 20 else SKY)
+        lamp(form, strips, beams, at, v(at.x * 0.55, 0.0, -2.6 if abs(a) > 5 else -3.6), 1.15, abs(a) not in (3.7, 29), WHITE if abs(a) != 20 else TEAL)
     for x in (-8.1, -5.4, -2.7, 2.7, 5.4, 8.1):
         lamp(form, strips, beams, v(x, 5.85, -5.6), v(x * 0.8, 1.5, -8), 1.0, False)
+    # A clock of light hangs over the desk: a ring with twelve marks.
+    count, wide, deep_ = 48, 3.3, 1.55
+    def dial(k, q, y):
+        a = math.tau * k / count
+        return v(S(a) * wide * q, y, -5.0 + C(a) * deep_ * q)
+    for k in range(count):
+        form.face([dial(k, 1.0, 5.5), dial(k + 1, 1.0, 5.5), dial(k + 1, 1.0, 5.72), dial(k, 1.0, 5.72)], DARK_STEEL)
+        form.face([dial(k + 1, 0.93, 5.5), dial(k, 0.93, 5.5), dial(k, 0.93, 5.72), dial(k + 1, 0.93, 5.72)], DARK_STEEL)
+        mark = k % 4 == 0
+        strips.face([dial(k + 1, 1.0, 5.5), dial(k, 1.0, 5.5), dial(k, 0.93, 5.5), dial(k + 1, 0.93, 5.5)], LAMPS[GOLD if mark else TEAL], False,
+                (GOLD if mark else TEAL, 0, 0, 1), [(k / count, 0)] * 4)
+        strips.face([dial(k, 1.004, 5.57), dial(k + 1, 1.004, 5.57), dial(k + 1, 1.004, 5.64), dial(k, 1.004, 5.64)], LAMPS[GOLD if mark else TEAL], False,
+                (GOLD if mark else TEAL, 0, 0, 1), [(k / count, 0)] * 4)
+    for k in (6, 18, 30, 42):
+        form.rod(dial(k, 0.965, 5.72), dial(k, 0.965, 7.6), 0.018, STEEL, 4)
     # Red alarm lamps, dark until the last round.
     for a in (-41.5, -15.5, 15.5, 41.5):
         p = ring(a, 4.98, r - 0.32)
         form.rod(p, p - Vector((0, 0, 0.05)), 0.09, BLACK, 10, caps=True)
-        strips.rod(p - Vector((0, 0, 0.05)), p - Vector((0, 0, 0.2)), 0.075, LAMPS[RED], 10, 0.05)
+        strips.rod(p - Vector((0, 0, 0.05)), p - Vector((0, 0, 0.2)), 0.075, LAMPS[GOLD], 10, 0.05)
         for face in list(strips.mesh.faces)[-10:]:
             for loop in face.loops:
-                loop[strips.color] = (RED, 0.5, 0, 1)
+                loop[strips.color] = (GOLD, 0.5, 0, 1)
 
 
 def build_camera(form, strips, side):
@@ -394,10 +419,10 @@ def build_camera(form, strips, side):
         form.rod(p(-0.2, 0.1 * k, 1.2), p(-0.68, 0.22 * k, 1.12), 0.013, STEEL, 5)
         form.rod(p(-0.6, 0.2 * k, 1.13), p(-0.74, 0.235 * k, 1.11), 0.021, BLACK, 6)
     light = p(0.1, 0, 1.64)
-    strips.box(light, (0.09, 0.05, 0.05), LAMPS[RED], turn)
+    strips.box(light, (0.09, 0.05, 0.05), LAMPS[GOLD], turn)
     for face in list(strips.mesh.faces)[-6:]:
         for loop in face.loops:
-            loop[strips.color] = (RED, 0.25, 0, 1)
+            loop[strips.color] = (GOLD, 0.25, 0, 1)
     # The cable on the floor.
     last = p(-0.3, 0, 0.02)
     for k in range(1, 9):
@@ -501,12 +526,12 @@ def main():
     scene.world = scene.world or bpy.data.worlds.new("w")
     scene.world.use_nodes = True
     sky = next(n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND")
-    sky.inputs[0].default_value = (0.55, 0.65, 1.0, 1)
+    sky.inputs[0].default_value = (0.6, 0.62, 1.0, 1)
     sky.inputs[1].default_value = 0.12
     area(v(0, 7.5, 1.5), v(0, 0, 0), 5.0, 420, (1.0, 0.95, 0.88))
     area(v(0, 6.6, -2.6), v(0, 1, -5), 1.6, 110, (1.0, 0.94, 0.86))
     for side in (-1, 1):
-        area(v(side * 8, 7.0, 0), v(side * 7, 2, -6), 2.5, 120, (0.6, 0.72, 1.0))
+        area(v(side * 8, 7.0, 0), v(side * 7, 2, -6), 2.5, 120, (0.5, 0.85, 1.0))
 
     bpy.ops.wm.save_as_mainfile(filepath=os.environ.get("SET_BLEND", OUT + "/build/set.blend"))
     if SIZE > 0:

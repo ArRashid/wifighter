@@ -1,10 +1,10 @@
 """Cuts and outlines the photographs of tools/make_portraits.gd.
-Usage: uv run --no-project --with pillow python -I tools/make_portraits.py <raw folder> assets/ui"""
+Usage: uv run --no-project --with pillow python -I tools/make_portraits.py <raw folder> assets/ui [fighter...]"""
 import sys
 from PIL import Image, ImageFilter
 raw, out = sys.argv[1:3]
 HEADS = {"modi": (211, 308, 491, 588), "gandhi": (199, 325, 479, 605),
-         "rahul": (157, 268, 447, 558), "kejriwal": (205, 330, 495, 620)}
+         "rahul": (157, 268, 447, 558), "kejriwal": (205, 330, 495, 620), "mamata": (242, 372, 532, 662)}
 
 def outlined(im, white, dark):
     pad = white + dark + 2
@@ -21,7 +21,7 @@ def outlined(im, white, dark):
     res.alpha_composite(big)
     return res
 
-for who in HEADS:
+for who in sys.argv[3:] or HEADS:
     for name, height, line in (("bust", 560, 3), ("full", 900, 3), ("win", 900, 3)):
         im = Image.open(f"{raw}/{who}_{name}.png").convert("RGBA")
         im = im.crop(im.getchannel("A").getbbox())

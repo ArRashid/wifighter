@@ -63,8 +63,10 @@ func _fights() -> void:
 	await _wait(2.6)
 	fight.sim.fighters[0].x = -400
 	fight.sim.fighters[1].x = 400
-	fight.sim.fighters[0].power = 300
-	fight.sim.fighters[1].power = 140
+	fight.sim.fill_bars(0)
+	fight.sim.fighters[1].bar_0 = 80
+	fight.sim.fighters[1].bar_1 = 45
+	fight.sim.fighters[1].used_1 = 1
 	fight.sim.fighters[1].health = 240
 	fight.sim.fighters[0].wins = 1
 	for button: int in [FightInput.PUNCH, FightInput.PUNCH, FightInput.KICK]:

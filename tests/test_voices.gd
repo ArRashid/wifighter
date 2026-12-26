@@ -6,6 +6,7 @@ const FRAME: float = 1.0 / 60.0
 const PAIRS: Array[Array] = [
 	[&"modi", &"gandhi"], [&"rahul", &"kejriwal"], [&"gandhi", &"rahul"], [&"kejriwal", &"modi"], [&"modi", &"rahul"],
 	[&"kejriwal", &"gandhi"], [&"modi", &"modi"], [&"gandhi", &"gandhi"], [&"rahul", &"rahul"], [&"kejriwal", &"kejriwal"],
+	[&"mamata", &"modi"], [&"gandhi", &"mamata"], [&"mamata", &"rahul"], [&"kejriwal", &"mamata"], [&"mamata", &"mamata"],
 ]
 
 var voices: Voices
@@ -83,7 +84,7 @@ func test_every_clip_exists_and_is_used() -> void:
 		check(clip in Voices.TEXTS, "%s has a text" % clip)
 
 
-## Nobody speaks with the voice of another man, and every clip is shorter than its moment.
+## Nobody speaks with the voice of another person, and every clip is shorter than its moment.
 func test_own_voice_and_enough_time() -> void:
 	for moment: StringName in Voices.MOMENTS:
 		var rule: Dictionary = Voices.MOMENTS[moment]
@@ -95,7 +96,8 @@ func test_own_voice_and_enough_time() -> void:
 		if rule.has("studio"):
 			equal(rule["rank"], Voices.Rank.MAIN, "studio only in the pauses: %s" % moment)
 	for title: StringName in [&"Mic Drop", &"Jhappi Grab", &"56-inch Chest", &"Salt Wave", &"Lathi Sweep", &"Aloo Toss",
-			&"Bharat Jodo Dash", &"Escape Velocity", &"Khaansi Cloud", &"Jhaadu Sweep", &"Dharna"]:
+			&"Bharat Jodo Dash", &"Escape Velocity", &"Khaansi Cloud", &"Jhaadu Sweep", &"Dharna",
+			&"Penalty Kick", &"Scooty Ride", &"Cholbe Na!", &"Godi Media", &"Andhbhakt"]:
 		var owner: StringName = _owner(title)
 		check(owner != &"", "a move is called %s" % title)
 		check(Voices.MOMENTS[title].has(String(owner)), "%s shouts at %s" % [owner, title])
@@ -137,27 +139,49 @@ func test_the_cloud_is_a_cough_or_a_word() -> void:
 
 ## The powers can be told apart: each has its own sound, once.
 func test_powers_have_sounds() -> void:
+	const E := FightSim.Event
+	const M := Move.Id
+	const S := Move.Shot
+	_powers(Fighters.RAHUL, Fighters.KEJRIWAL, [
+		[[E.SWING, 0, M.SPECIAL_DOWN], &"rocket"], [[E.SWING, 1, M.SPECIAL_FORWARD], &"broom"],
+		[[E.SUPER, 0, M.SUPER], &"machine"], [[E.SUPER, 1, M.SUPER], &"switch"],
+		[[E.SHOT, 0, S.POTATO], &"throw"], [[E.HIT, 0, 1, 60, 4, 0, M.SPECIAL], &"splat"],
+		[[E.SHOT, 0, S.GOLD], &"coins"], [[E.HIT, 0, 1, 50, 5, 0, M.SUPER], &"clink"],
+		[[E.SHOT, 1, S.BOLT], &"bolt"], [[E.HIT, 1, 0, 60, 5, 0, M.SUPER], &"shock"],
+	])
+	_powers(Fighters.MODI, Fighters.MAMATA, [
+		[[E.SWING, 0, M.SPECIAL_BACK], &"shutter"], [[E.SHOT, 0, S.MEDIA], &"murmur"],
+		[[E.HIT, 0, 1, 40, 4, 0, M.SPECIAL_BACK], &"bark"], [[E.SWING, 0, M.SPECIAL_CROWD], &"cheer"],
+		[[E.SHOT, 0, S.BHAKT], &"plates"], [[E.HIT, 0, 1, 40, 4, 0, M.SPECIAL_CROWD], &"plate"],
+		[[E.SWING, 1, M.SPECIAL], &"whistle"], [[E.SHOT, 1, S.BALL], &"ball_kick"],
+		[[E.HIT, 1, 0, 60, 4, 0, M.SPECIAL], &"bounce"], [[E.REFLECT, 0], &"wood"], [[E.HIT, 0, 1, 60, 4, 0, M.SPECIAL], &"bounce"],
+		[[E.SWING, 1, M.SPECIAL_FORWARD], &"scooter"], [[E.HIT, 1, 0, 60, 4, 0, M.SPECIAL_FORWARD], &"brakes"],
+		[[E.SWING, 1, M.SPECIAL_DOWN], &"swing"], [[E.HIT, 1, 0, 60, 4, 0, M.SPECIAL_DOWN], &"air"], [[E.COUNTER, 1, 0, 90], &"air"],
+		[[E.SUPER, 1, M.SUPER], &"whistle"], [[E.SHOT, 1, S.BIG_BALL], &"giant"], [[E.HIT, 1, 0, 60, 5, 0, M.SUPER], &"giant_hit"],
+		[[E.DASH, 0, 1], &"dash"], [[E.DASH, 0, 0], &"dash"], [[E.JUMP_AFTER, 0], &"leap"], [[E.HIT, 0, 1, 40, 3, 0, M.PUNCH_3], &"launch"],
+		[[E.SWING, 0, M.DASH_PUNCH], &"rush"], [[E.SWING, 0, M.DASH_KICK], &"kick_air"],
+		[[E.SWING, 0, M.PUNCH_3], &"rise"], [[E.SWING, 0, M.KICK_2], &"spin"], [[E.KNOCK_OUT, 1], &"ko"],
+	])
+
+
+func _powers(first: StringName, second: StringName, rows: Array) -> void:
 	var sounds: Sounds = Sounds.new()
 	tree.root.add_child(sounds)
-	start(Fighters.RAHUL, Fighters.KEJRIWAL)
+	start(first, second)
 	sounds.watch(sim)
-	for row: Array in [
-		[[FightSim.Event.SWING, 0, Move.Id.SPECIAL_DOWN], &"rocket"], [[FightSim.Event.SWING, 1, Move.Id.SPECIAL_FORWARD], &"broom"],
-		[[FightSim.Event.SUPER, 0], &"machine"], [[FightSim.Event.SUPER, 1], &"switch"],
-		[[FightSim.Event.SHOT, 0, Move.Shot.POTATO], &"throw"], [[FightSim.Event.HIT, 0, 1, 60, 4, 0], &"splat"],
-		[[FightSim.Event.SHOT, 0, Move.Shot.GOLD], &"coins"], [[FightSim.Event.HIT, 0, 1, 50, 5, 0], &"clink"],
-		[[FightSim.Event.SHOT, 1, Move.Shot.BOLT], &"bolt"], [[FightSim.Event.HIT, 1, 0, 60, 5, 0], &"shock"],
-	]:
-		var before: int = sounds._next
-		sounds.on_event(row[0])
-		var played: Array = range(before, before + posmod(sounds._next - before, Sounds.PLAYERS)).map(func(i: int) -> AudioStream:
-			return sounds._players[i % Sounds.PLAYERS].stream)
-		equal(played.filter(func(s: AudioStream) -> bool: return s in sounds._streams[row[1]]).size(), 1, "%s is heard once" % row[1])
-	var next: int = sounds._next
+	for row: Array in rows:
+		equal(_played(sounds, row[0]).filter(func(s: AudioStream) -> bool: return s in sounds._streams[row[1]]).size(), 1,
+			"%s is heard once" % row[1])
 	sounds.on_event([FightSim.Event.SWING, 0, Move.Id.SPECIAL_FORWARD])
-	sounds.on_event([FightSim.Event.HIT, 0, 1, 90, 4, 0])
-	equal(posmod(sounds._next - next, Sounds.PLAYERS), 3, "a shoulder is no potato")
+	equal(_played(sounds, [FightSim.Event.HIT, 0, 1, 90, 4, 0, Move.Id.SPECIAL_FORWARD]).size(), 2, "a grip or shoulder is no shot")
 	sounds.queue_free()
+
+
+func _played(sounds: Sounds, event: Array) -> Array:
+	var before: int = sounds._next
+	sounds.on_event(event)
+	return range(before, before + posmod(sounds._next - before, Sounds.PLAYERS)).map(func(i: int) -> AudioStream:
+		return sounds._players[i % Sounds.PLAYERS].stream)
 
 
 ## No event may break anything, whatever order they come in.
@@ -167,10 +191,11 @@ func test_every_event_is_understood() -> void:
 		for who: int in 2:
 			for event: Array in [
 				[FightSim.Event.ROUND, 0, 1 + who], [FightSim.Event.FIGHT, 0], [FightSim.Event.SWING, who, Move.Id.SPECIAL],
-				[FightSim.Event.HIT, who, 1 - who, 80, 4, 1], [FightSim.Event.BLOCK, who, 1 - who], [FightSim.Event.ARMOR, who],
+				[FightSim.Event.HIT, who, 1 - who, 80, 4, 1, Move.Id.SPECIAL], [FightSim.Event.BLOCK, who, 1 - who, 4], [FightSim.Event.ARMOR, who],
 				[FightSim.Event.COUNTER, who, 1 - who, 90], [FightSim.Event.REFLECT, who], [FightSim.Event.GRAB, who, Move.Id.GRAB],
 				[FightSim.Event.THROW, who, Move.Id.GRAB, 120], [FightSim.Event.ESCAPE, who], [FightSim.Event.SHOT, who, 1],
-				[FightSim.Event.SHOTS_MEET, 0, 0], [FightSim.Event.SUPER, who], [FightSim.Event.POWER, who], [FightSim.Event.LAND, who],
+				[FightSim.Event.SHOTS_MEET, 0, 0], [FightSim.Event.SUPER, who, Move.Id.SUPER], [FightSim.Event.POWER, who, Move.Id.SPECIAL], [FightSim.Event.LOCKED, who, 0], [FightSim.Event.DASH, who, 1], [FightSim.Event.JUMP_AFTER, who],
+				[FightSim.Event.SWING, who, Move.Id.DASH_KICK], [FightSim.Event.SWING, who, Move.Id.KICK_2], [FightSim.Event.LAND, who],
 				[FightSim.Event.KNOCK_OUT, who], [FightSim.Event.FINISH_HIM, who], [FightSim.Event.FINISHER, who],
 				[FightSim.Event.ROUND_WON, who], [FightSim.Event.TIME_UP, 0], [FightSim.Event.MATCH_WON, 2 if who == 0 else 1],
 			]:
@@ -181,9 +206,9 @@ func test_every_event_is_understood() -> void:
 func test_big_moments_always_speak() -> void:
 	for seed_: int in PAIRS.size():
 		_open(PAIRS[seed_][0], PAIRS[seed_][1], seed_)
-		for event: Array in [[FightSim.Event.ROUND, 0, 1], [FightSim.Event.SUPER, 0], [FightSim.Event.SUPER, 1],
+		for event: Array in [[FightSim.Event.ROUND, 0, 1], [FightSim.Event.SUPER, 0, Move.Id.SUPER], [FightSim.Event.SUPER, 1, Move.Id.SUPER],
 				[FightSim.Event.FINISH_HIM, 0], [FightSim.Event.FINISHER, 0]]:
-			if event == [FightSim.Event.SUPER, 1] and PAIRS[seed_][0] == PAIRS[seed_][1]:
+			if event == [FightSim.Event.SUPER, 1, Move.Id.SUPER] and PAIRS[seed_][0] == PAIRS[seed_][1]:
 				continue # The same line twice in a row is not said.
 			heard.clear()
 			_send(event, 6.0)
@@ -197,7 +222,7 @@ func test_big_moments_always_speak() -> void:
 func test_a_line_waits_or_replaces_a_smaller_one() -> void:
 	_open()
 	voices._speak(&"modi/fakir_aadmi", 0, Voices.Rank.LINE, &"low_health", 1.0)
-	_send([FightSim.Event.SUPER, 1], 3.0)
+	_send([FightSim.Event.SUPER, 1, Move.Id.SUPER], 3.0)
 	check(_lines()[0].cut, "the Super cannot wait for a remark")
 	equal(_lines()[-1].moment, &"super", "the Super is heard")
 	check(_lines()[1].from >= _lines()[0].from + 0.09, "after a short fade")
@@ -217,15 +242,15 @@ func test_low_health_once_a_round_and_not_in_a_fist_fight() -> void:
 	sim.fighters[1].health = 200
 	var warnings: Callable = func() -> int: return _lines().filter(func(l: Dictionary) -> bool: return l.moment == &"low_health").size()
 	for i: int in 3:
-		_send([FightSim.Event.HIT, 0, 1, 30, 1, 0], 1.0)
+		_send([FightSim.Event.HIT, 0, 1, 30, 1, 0, Move.Id.SPECIAL], 1.0)
 	equal(warnings.call(), 0, "not while they stand close")
 	place(-1500, 1500)
 	_wait(2.0)
 	equal(warnings.call(), 1, "with room between them")
-	_send([FightSim.Event.HIT, 0, 1, 30, 1, 0], 6.0)
+	_send([FightSim.Event.HIT, 0, 1, 30, 1, 0, Move.Id.SPECIAL], 6.0)
 	equal(warnings.call(), 1, "once a round")
 	_send([FightSim.Event.ROUND, 0, 2], 7.0)
-	_send([FightSim.Event.HIT, 0, 1, 30, 1, 0], 2.0)
+	_send([FightSim.Event.HIT, 0, 1, 30, 1, 0, Move.Id.SPECIAL], 2.0)
 	equal(warnings.call(), 2, "again in the next round")
 
 
@@ -235,7 +260,7 @@ func test_grunts_match_the_blow() -> void:
 	for i: int in 60:
 		for rank: int in [1, 4]:
 			heard.clear()
-			_send([FightSim.Event.HIT, 0, 1, 30, rank, 0], 3.0)
+			_send([FightSim.Event.HIT, 0, 1, 30, rank, 0, Move.Id.SPECIAL], 3.0)
 			for grunt: Dictionary in _grunts():
 				kinds[rank] = (kinds.get(rank, []) as Array) + [grunt.moment]
 				equal(grunt.who, 1, "the one who is hit")
@@ -313,7 +338,7 @@ func test_volume_mute_and_soft_duck() -> void:
 	var loud: float = AudioServer.get_bus_volume_db(fight)
 	var last: float = loud
 	var lowest: float = loud
-	voices.on_event(sim, [FightSim.Event.SUPER, 0])
+	voices.on_event(sim, [FightSim.Event.SUPER, 0, Move.Id.SUPER])
 	for i: int in 300:
 		voices._process(FRAME)
 		var now: float = AudioServer.get_bus_volume_db(fight)

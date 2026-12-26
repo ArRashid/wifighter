@@ -55,7 +55,7 @@ static func _add_values(lines: PackedStringArray, values: Dictionary) -> void:
 			lines.append("%s=%s" % [key, value.values()])
 
 
-## Both press buttons by a fixed rule, close together, with full power.
+## Both press buttons by a fixed rule, close together, with full bars.
 static func _play(first: StringName, second: StringName) -> String:
 	var sim: FightSim = FightSim.new(first, second)
 	var dice: int = 12345
@@ -65,8 +65,8 @@ static func _play(first: StringName, second: StringName) -> String:
 			dice = (dice * 1103515245 + 12345) & 0x7fffffff
 			bits[k] = (dice >> 12) & 511 if (dice >> 8) & 3 == 0 else bits[k] & ~FightInput.BUTTONS
 		if i % 150 == 120:
-			for fighter: FighterState in sim.fighters:
-				fighter.power = FightSim.POWER_MAX
+			sim.fill_bars(0)
+			sim.fill_bars(1)
 		sim.step(bits[0], bits[1])
 	return str(sum(sim.save()))
 

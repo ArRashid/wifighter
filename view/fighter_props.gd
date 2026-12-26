@@ -31,6 +31,15 @@ var power_switch: PowerSwitch
 var flames: RocketFlames
 var glint: MeshInstance3D
 var breath: CoughCloud
+var snap: MeshInstance3D
+var aura: Node3D
+var ball: HandBall
+var scooty: Scooty
+var air: AirRing
+var whistle: Node3D
+var hug: HugAir
+var trail: StickTrail
+var sweep: Puffs
 ## Where the first hand has to be to hold something that stands in the room, and how much it does.
 var pull: float = 0.0
 var pull_at: Vector3
@@ -86,6 +95,19 @@ func _init(fighter: StringName, bones: Skeleton3D) -> void:
 			&"glint": glint = HandThings.glint()
 			&"breath": breath = CoughCloud.new(0.17, 7)
 			&"power_switch": power_switch = PowerSwitch.new()
+			&"snap": snap = HandThings.glint()
+			&"aura": aura = _build_aura()
+			&"crowds":
+				CrowdView.files_of(Move.Shot.MEDIA)
+				CrowdView.files_of(Move.Shot.BHAKT)
+			&"ball": ball = HandBall.new()
+			&"scooty": scooty = Scooty.new()
+			&"air": air = AirRing.new()
+			&"whistle": whistle = HandThings.whistle()
+			&"hug": hug = HugAir.new()
+			&"trail":
+				trail = StickTrail.new()
+				sweep = Puffs.new(12, Color(0.86, 0.80, 0.70, 0.55))
 	for clip: StringName in looks["long"]:
 		var long: Node3D = null
 		match looks["long"][clip]:
@@ -97,11 +119,14 @@ func _init(fighter: StringName, bones: Skeleton3D) -> void:
 	thread = _build_thread()
 	stars = _build_stars()
 	sparks = _build_sparks()
-	for part: Node3D in [mic, wheel, thread, stars, plane, potato, machine, power_switch, flames, glint, breath] + _long.values():
+	for part: Node3D in [mic, wheel, thread, stars, plane, potato, machine, power_switch, flames, glint, breath, snap, aura, ball, scooty, air, whistle, hug, trail, sweep] + _long.values():
 		if part != null:
 			part.visible = false
 			add_child(part)
 	add_child(sparks)
+	if scooty != null:
+		scooty.helmet.visible = false
+		add_child(scooty.helmet)
 
 
 ## The wheel stands between him and the other: with little room it is a small one.
@@ -176,6 +201,30 @@ func show_state(sim: FightSim, i: int, clip: FighterClip, time: float, clock: fl
 		_show_glint(clip, frame)
 	if breath != null:
 		_show_breath(clip, frame, clock)
+	if snap != null:
+		_show_snap(clip, frame)
+	if aura != null:
+		_show_aura(clip, frame)
+	if hug != null:
+		_show_hug(sim, i, clip, frame)
+	if trail != null:
+		_show_swing(fighter, clip, frame)
+	if ball != null:
+		_show_ball(fighter, clip, frame)
+	if scooty != null:
+		_show_scooty(fighter, clip, frame, clock)
+	if air != null:
+		air.visible = clip.name == &"cholbe_na"
+		if air.visible:
+			air.show_at(frame, _palm(_hand), _size, sim.def_move(i).reach / 1000.0 if in_move else 0.9, fighter.with_power == 1)
+		elif clip.name == &"hamba" and frame > FighterLooks.SHOUT and frame < FighterLooks.SHOUT + 40.0:
+			air.visible = true
+			air.shout(frame - FighterLooks.SHOUT, skeleton.get_bone_global_pose(_bones[&"Head"]) * (Vector3(0, 0.03, 0.10) * _size), _size)
+	if whistle != null:
+		whistle.visible = clip.name == &"khela" and frame > 3.0 and frame < 25.0
+		if whistle.visible:
+			var head: Transform3D = skeleton.get_bone_global_pose(_bones[&"Head"])
+			whistle.transform = Transform3D(head.basis.orthonormalized().scaled(Vector3.ONE * _size), head * (Vector3(0, 0.022, 0.125) * _size))
 	thread.visible = fighter.act == FighterState.Act.HIT and fighter.stun == CAUGHT_STUN \
 			and FighterLooks.of(sim.defs[1 - i].id)["things"].has(&"wheel")
 	if thread.visible:
@@ -194,7 +243,7 @@ func show_state(sim: FightSim, i: int, clip: FighterClip, time: float, clock: fl
 	if plane != null:
 		plane.visible = sim.is_away(i)
 		plane.rotation = Vector3(-0.35 if fighter.tick < FightSim.LANDING_LOCK else 0.5, 0, 0.06 * sin(clock * 9.0))
-	sparks.emitting = fighter.with_power == 1 or (in_move and fighter.move == Move.Id.SUPER)
+	sparks.emitting = fighter.with_power == 1 or (in_move and Move.is_super(fighter.move))
 
 
 ## Something as long as a stick. Gandhi Ji always has his; broom and placard grow out of the fists and shrink again.
@@ -276,6 +325,92 @@ func _show_glint(clip: FighterClip, frame: float) -> void:
 		glint.position = head * (Vector3(0.062, 0.070, 0.095) * _size)
 		glint.scale = Vector3.ONE * maxf(0.01, sin(PI * (since - 7.0) / 16.0)) * 0.75 * _size
 		(glint.material_override as ShaderMaterial).set_shader_parameter(&"turn", since * 0.09)
+
+
+## Middle of a flat hand.
+func _palm(side: StringName) -> Vector3:
+	return skeleton.get_bone_global_pose(_bones[side + "Hand"]) * _holds[side].origin
+
+
+## A spark between his fingers calls the reporters.
+func _show_snap(clip: FighterClip, frame: float) -> void:
+	var since: float = frame - 11.0
+	snap.visible = clip.name == &"godi_media" and since > 0.0 and since < 8.0
+	if snap.visible:
+		snap.position = _palm(_hand) + Vector3(0, 0.05, 0.04) * _size
+		snap.scale = Vector3.ONE * (0.5 + 5.5 * exp(-since * 0.45)) * _size
+		(snap.material_override as ShaderMaterial).set_shader_parameter(&"turn", since * 0.12)
+
+
+## The light in which he sees himself.
+func _show_aura(clip: FighterClip, frame: float) -> void:
+	var light: float = smoothstep(18.0, 38.0, frame) * (1.0 - smoothstep(54.0, 66.0, frame)) if clip.name == &"bhakt" else 0.0
+	aura.visible = light > 0.01
+	if aura.visible:
+		var chest: Vector3 = skeleton.get_bone_global_pose(_bones[&"UpperChest"] if _bones[&"UpperChest"] >= 0 else _bones[&"Spine"]).origin
+		# Behind him as the camera sees it.
+		aura.position = chest + Vector3(0.45 if _hand == &"Right" else -0.45, 0.12, -0.1)
+		aura.scale = Vector3.ONE * _size
+		var rays: MeshInstance3D = aura.get_child(0)
+		rays.scale = Vector3.ONE * (0.4 + 0.6 * light) * (1.0 + 0.03 * sin(frame * 0.5))
+		(rays.material_override as ShaderMaterial).set_shader_parameter(&"light", light)
+		(rays.material_override as ShaderMaterial).set_shader_parameter(&"turn", frame * 0.012)
+
+
+func _show_hug(sim: FightSim, i: int, clip: FighterClip, frame: float) -> void:
+	var fighter: FighterState = sim.fighters[i]
+	var hold: float = -1.0
+	if fighter.act == FighterState.Act.HOLDING and fighter.hold_move == Move.Id.SPECIAL_FORWARD:
+		hold = fighter.tick
+	var run: float = frame if clip.name == &"jhappi" and fighter.act == FighterState.Act.MOVE else -1.0
+	hug.visible = hold >= 0.0 or (run > HugAir.RUNS.x and run < HugAir.RUNS.y)
+	if hug.visible:
+		hug.show_at(run, hold, FightSim.HOLD_TICKS - 5.0, 1.0 if _hand == &"Right" else -1.0, _size, fighter.with_power == 1)
+
+
+## Air behind the stick, and dust where it sweeps the floor.
+func _show_swing(fighter: FighterState, clip: FighterClip, frame: float) -> void:
+	if fighter.act == FighterState.Act.MOVE and stick != null and stick.visible and _turned <= 0.0 and _taken < 0.2:
+		trail.follow(clip.name, frame, stick.transform.orthonormalized(), length * _swells,
+				smoothstep(clip.hit * FighterClips.RATE - 9.0, clip.hit * FighterClips.RATE - 5.0, frame) * float(clip.name != &"salt"), fighter.with_power == 1)
+	else:
+		trail.forget()
+	var far: float = FighterLooks.SWEEPS.get(clip.name, 0.0)
+	var part: float = (frame - clip.hit * FighterClips.RATE + 1.0) / 20.0
+	sweep.visible = far > 0.0 and part > 0.0 and part < 1.0
+	if sweep.visible:
+		sweep.ring(part, Vector3(0, 0.02, far * _size), 0.75, 0.34, 0.9)
+
+
+func _build_aura() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var paint: ShaderMaterial = ShaderMaterial.new()
+	paint.shader = preload("res://view/aura.gdshader")
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE * 3.4
+	var rays: MeshInstance3D = Toon.add(root, quad, paint)
+	rays.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rays.layers = Studio.LAYER_STUDIO
+	return root
+
+
+func _show_ball(fighter: FighterState, clip: FighterClip, frame: float) -> void:
+	ball.visible = ball.shown(clip, frame)
+	if ball.visible:
+		var toes: int = skeleton.find_bone(_hand + "Toes")
+		var foot: Vector3 = skeleton.get_bone_global_pose(toes if toes >= 0 else skeleton.find_bone(_hand + "Foot")).origin
+		ball.show_at(clip.name, frame, 1.0 if _hand == &"Right" else -1.0, _size, foot, (_palm(&"Left") + _palm(&"Right")) * 0.5, fighter.with_power == 1)
+
+
+func _show_scooty(fighter: FighterState, clip: FighterClip, frame: float, clock: float) -> void:
+	_stand(scooty, fighter, clip.name in Scooty.CLIPS)
+	if scooty.visible:
+		scooty.show_at(clip.name, frame, clock, fighter.with_power == 1)
+	var worn: float = scooty.wears(clip.name, frame)
+	scooty.helmet.visible = worn > 0.02
+	if scooty.helmet.visible:
+		var head: Transform3D = skeleton.get_bone_global_pose(_bones[&"Head"])
+		scooty.helmet.transform = Transform3D(head.basis.orthonormalized().scaled(Vector3.ONE * _size * worn * 1.06), head.origin)
 
 
 ## Little clouds of the cough that has no harm in it.

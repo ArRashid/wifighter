@@ -74,7 +74,7 @@ static func wanted(sim: FightSim, i: int, clip: StringName, time: float) -> Dict
 			face[&"smile" if fighter.hold_move == Move.Id.SPECIAL_FORWARD else &"angry"] = 1.0
 		FighterState.Act.HELD:
 			face = {&"pain": 0.85, &"mouth_open": 0.3 + 0.15 * sin(fighter.tick * 0.8)}
-		FighterState.Act.BLOCK:
+		FighterState.Act.BLOCK, FighterState.Act.GUARD:
 			face = {&"angry": 0.6, &"pain": 0.25}
 		FighterState.Act.HIT:
 			face = {&"pain": 1.0, &"mouth_open": 0.45 * (1.0 - smoothstep(4.0, 14.0, float(fighter.tick)))}
@@ -125,7 +125,7 @@ static func _attack(sim: FightSim, i: int) -> Dictionary[StringName, float]:
 	var fighter: FighterState = sim.fighters[i]
 	var move: Move = sim.def_move(i)
 	var near: float = 1.0 - smoothstep(2.0, 12.0, absf(fighter.tick - move.startup - 1.0))
-	if fighter.move == Move.Id.SUPER:
+	if Move.is_super(fighter.move):
 		return {&"angry": 0.8, &"mouth_open": 0.9 if sim.freeze > 0 or near > 0.0 else 0.3}
 	if FighterLooks.of(sim.defs[i].id)["smiles"].has(fighter.move):
 		return {&"smile": 1.0, &"mouth_open": 0.3}

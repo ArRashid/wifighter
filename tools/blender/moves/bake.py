@@ -2,7 +2,7 @@
 
 Usage: blender -b --python tools/blender/moves/bake.py [-- clip ...]
 Writes assets/characters/fight_moves.glb and fight_moves.json (times of the blows, and how long things are held), then prints the checks of check.py.
-With clip names only those are baked, into art_source/work/motion4/some.glb, to look at them.
+With clip names only those are baked, into art_source/work/motion5/some.glb, to look at them.
 """
 import json
 import os
@@ -15,6 +15,8 @@ import clips
 import gandhi  # noqa: F401, adds its clips to clips.CLIPS
 import rahul  # noqa: F401
 import kejriwal  # noqa: F401
+import running  # noqa: F401
+import mamata  # noqa: F401
 import motion as m
 from rig import followed
 
@@ -32,7 +34,7 @@ def thinned(stick):
 def main():
     names = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:] if "blender" not in sys.argv[0].lower() else []
     rig, src = common.ready()
-    out = common.OUT if not names else f"{common.ART}/work/motion4/some"
+    out = common.OUT if not names else f"{common.ART}/work/motion5/some"
     poses, faults, sticks = {}, 0, {}
     for name in names or clips.CLIPS:
         controls = clips.CLIPS[name](rig, src)

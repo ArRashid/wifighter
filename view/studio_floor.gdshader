@@ -30,11 +30,14 @@ void fragment() {
 	// Tiles, a darker ring and two thin inlaid lines.
 	vec2 tile = abs(fract(vec2(at.x, at.y) / vec2(1.6, 1.6) + 0.5) - 0.5) * 1.6;
 	float seam = 1.0 - smoothstep(0.004, 0.004 + soft * 1.6, min(tile.x, tile.y));
-	vec3 stone = vec3(0.062, 0.07, 0.11);
-	stone = mix(stone, vec3(0.03, 0.035, 0.062), smoothstep(3.0, 3.0 + soft, far));
-	stone = mix(stone, vec3(0.05, 0.057, 0.092), smoothstep(3.7, 3.7 + soft, far));
+	vec3 stone = vec3(0.07, 0.064, 0.104);
+	stone = mix(stone, vec3(0.028, 0.036, 0.056), smoothstep(3.0, 3.0 + soft, far));
+	stone = mix(stone, vec3(0.056, 0.05, 0.086), smoothstep(3.7, 3.7 + soft, far));
 	stone *= 1.0 - seam * 0.35;
 	float inlay = line(far - 3.0, 0.018, soft) + line(far - 3.7, 0.012, soft);
+	// Twelve marks make the ring a clock.
+	float hour = abs(fract(atan(at.y, at.x * 0.62) * 1.909859 + 0.5) - 0.5);
+	float mark = (1.0 - smoothstep(0.022, 0.03 + soft, hour)) * step(abs(far - 3.35), 0.24);
 	vec3 light = texture(light_map, UV).rgb * 2.0;
 	// Soft contact shadows of the people at the cameras.
 	vec2 man = (vec2(abs(place.x), place.z) - vec2(6.6, -3.15)) / vec2(0.55, 0.4);
@@ -62,7 +65,13 @@ void fragment() {
 		glare = glare * (1.0 - body.a) + body.rgb * 0.75;
 	}
 	ALBEDO = stone;
-	vec3 glow = mix(vec3(0.2, 0.36, 0.9), vec3(0.9, 0.05, 0.08), alarm) * inlay * 0.4;
+	vec3 glow = mix(vec3(0.02, 0.62, 0.58), vec3(0.9, 0.05, 0.08), alarm) * inlay * 0.4;
+	glow += mix(vec3(0.9, 0.42, 0.04), vec3(0.9, 0.05, 0.08), alarm) * mark * 0.3;
+	// Two spots of light sweep over the stage, out of step.
+	vec2 spot = vec2(sin(TIME * 0.37) * 5.0, -0.9 + 0.5 * sin(TIME * 0.51));
+	vec2 other = vec2(sin(TIME * 0.29 + 2.4) * 5.5, -1.3 + 0.5 * cos(TIME * 0.43));
+	glow += stone * (vec3(0.1, 1.5, 1.4) * exp(-dot((place.xz - spot) * vec2(0.9, 1.6), (place.xz - spot) * vec2(0.9, 1.6)))
+			+ vec3(1.7, 0.9, 0.25) * exp(-dot((place.xz - other) * vec2(0.9, 1.6), (place.xz - other) * vec2(0.9, 1.6)))) * (1.0 - alarm * 0.7);
 	EMISSION = (stone * light * 0.4 * (1.0 - hush * 0.35) + glare * shine + glow);
 }
 

@@ -64,8 +64,13 @@ func _notification(what: int) -> void:
 		page.back()
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_pressed() and not event.is_echo() and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
+func _input(event: InputEvent) -> void:
+	PadFocus.wake(event, page, func() -> void: PadFocus.first_button(page))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
 		page.back()
 
 

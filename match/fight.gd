@@ -13,6 +13,8 @@ var world: FightWorld
 var hud: Hud
 var pad: TouchPad
 var practice: PracticePanel
+## Only while learning to fight.
+var lesson: Lesson
 var dummy: Dummy = Dummy.new()
 ## Only in the mode against the computer.
 var computer: Computer
@@ -26,6 +28,8 @@ var script_input: Array[int] = []
 var _sounds: Sounds = Sounds.new()
 ## Null until match/voices.gd exists.
 var _voices: Node
+## Settings or moves over the pause.
+var _above: Dialog
 ## Pause, question or result; while one is open this device's player does not fight.
 var _result: Dialog
 var _again_button: GameButton
@@ -39,6 +43,9 @@ var _line: Label
 var _game: NetMatch
 var _panel: FriendPanel
 var _pause: GameButton
+var _has_touch: bool = false
+## The camera is close to a fighter because of a Super.
+var _super_close: bool = false
 var _screen: CanvasLayer = CanvasLayer.new()
 
 
@@ -72,9 +79,14 @@ func _open_match() -> void:
 		hud.tags[own] = "You"
 	elif computer != null:
 		hud.tags = ["", Computer.NAMES[MatchSetup.level]]
+	hud.helped.assign([0, 1] if MatchSetup.mode == MatchSetup.Mode.TWO_PLAYERS else [own])
+	Profile.begin()
 	_screen.add_child(hud)
 	pad = TouchPad.new()
-	pad.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	_has_touch = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	pad.visible = _has_touch and not PadFocus.by_pad
+	PlayerKeys.mute()
+	Input.joy_connection_changed.connect(_on_gamepad)
 	_screen.add_child(pad)
 	if sim.practice:
 		practice = PracticePanel.new()
@@ -83,6 +95,8 @@ func _open_match() -> void:
 		practice.camera = world.camera
 		practice.restart_wanted.connect(_to_middle)
 		_screen.add_child(practice)
+		if MatchSetup.lesson:
+			_open_lesson()
 	if link != null:
 		_panel = FriendPanel.new()
 		_panel.link = link
@@ -102,6 +116,32 @@ func _open_match() -> void:
 		# The first round began when the rules were made, before any step.
 		for event: Array in sim.events.duplicate():
 			_react(event)
+
+
+func _open_lesson() -> void:
+	practice.quiet = true
+	lesson = Lesson.new()
+	hud.help_top = 300.0
+	lesson.sim = sim
+	lesson.dummy = dummy
+	lesson.done.connect(_on_lesson_done, CONNECT_DEFERRED)
+	_screen.add_child(lesson)
+
+
+func _on_lesson_done() -> void:
+	var gain: Dictionary = Profile.finish_lesson()
+	lesson.hide()
+	_ask("Ready to fight!", [["Fight Solo", _solo_after_lesson], ["Once more", _again], ["Menu", _leave]],
+			"Punch, block, grab: each one beats another. Now try it for real.")
+	_result.content.add_child(ProgressStrip.new(gain))
+	_result.content.move_child(_result.content.get_child(-1), 2)
+
+
+func _solo_after_lesson() -> void:
+	MatchSetup.lesson = false
+	MatchSetup.mode = MatchSetup.Mode.COMPUTER
+	MatchSetup.level = Computer.Level.EASY
+	_again()
 
 
 func _open_friend_battle() -> void:
@@ -138,7 +178,7 @@ func _add_top_buttons() -> void:
 		_pause.custom_minimum_size.x = 76
 		row.add_child(_pause)
 		if sim.practice:
-			row.add_child(UiTheme.button("Tools", _toggle_tools))
+			row.add_child(UiTheme.button("Next step", func() -> void: lesson.skip()) if lesson != null else UiTheme.button("Tools", _toggle_tools))
 	for child: Node in row.find_children("*", "Button", true, false):
 		(child as GameButton).custom_minimum_size.y = 46
 		(child as GameButton).font_size = 26
@@ -148,6 +188,29 @@ func _add_top_buttons() -> void:
 
 func _toggle_tools() -> void:
 	practice.toggle()
+
+
+## Notes every press at once, and changes between touch buttons and gamepad by itself.
+func _input(event: InputEvent) -> void:
+	PadFocus.watch(event)
+	if _has_touch and (event is InputEventScreenTouch or event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		pad.visible = not PadFocus.by_pad
+	if event.is_action_pressed(&"ui_cancel") and event is InputEventJoypadButton and _result != null and _above == null:
+		_go_back() # B closes the pause; in the fight it is an attack.
+		get_viewport().set_input_as_handled()
+	elif event is InputEventJoypadButton and event.is_pressed() and event.button_index == JOY_BUTTON_START:
+		_go_back()
+		get_viewport().set_input_as_handled()
+	elif _result == null:
+		PlayerKeys.note(event)
+
+
+func _on_gamepad(_device: int, connected: bool) -> void:
+	if not connected and PadFocus.by_pad:
+		PadFocus.by_pad = false
+		pad.visible = _has_touch
+		if link == null and _result == null and sim.phase != FightSim.Phase.MATCH_END:
+			_toggle_pause()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -164,7 +227,9 @@ func _notification(what: int) -> void:
 
 
 func _go_back() -> void:
-	if link != null:
+	if _above != null:
+		_above.go_back()
+	elif link != null:
 		_ask_to_leave()
 	elif sim.phase != FightSim.Phase.MATCH_END:
 		_toggle_pause()
@@ -178,7 +243,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _result != null:
 		return
-	var first: int = PlayerKeys.read(0) | pad.bits
+	PlayerKeys.two_players = MatchSetup.mode == MatchSetup.Mode.TWO_PLAYERS \
+			or (sim.practice and dummy.task == Dummy.Task.SECOND_PLAYER)
+	var first: int = PlayerKeys.read(0) | pad.take()
 	var second: int = _second_input()
 	if not script_input.is_empty():
 		first = script_input[0]
@@ -188,11 +255,14 @@ func _physics_process(_delta: float) -> void:
 		_react(event)
 	if practice != null:
 		practice.watch(first)
+	if lesson != null:
+		lesson.watch(first)
 
 
 ## Goes on behind every question and result: the friend may still need inputs from here.
 func _step_with_friend() -> void:
-	var bits: int = PlayerKeys.read(0) | pad.bits if _result == null else 0
+	PlayerKeys.two_players = false
+	var bits: int = PlayerKeys.read(0) | pad.take() if _result == null else 0
 	if not script_input.is_empty():
 		bits = script_input[0]
 	for event: Array in link.play(bits):
@@ -208,20 +278,75 @@ func _second_input() -> int:
 func _process(delta: float) -> void:
 	world.show_state(sim, delta)
 	_sounds.watch(sim)
-	pad.modulate.a = 1.0 if _result == null and sim.phase <= FightSim.Phase.FINISH else 0.0
-	pad.super_ready = sim.fighters[own].power >= FightSim.POWER_MAX or sim.phase == FightSim.Phase.FINISH
+	pad.modulate.a = move_toward(pad.modulate.a, _pad_strength(), delta * 6.0)
+	pad.super_ready = sim.super_ready(own) or sim.phase == FightSim.Phase.FINISH
+	pad.super_part = 0.0
+	for k: int in 3:
+		pad.super_part += 1.0 / 3.0 if sim.fighters[own].is_used(k) else sim.fighters[own].bar(k) / 3.0 / FightSim.BAR_FULL
+	_show_hints()
+	pad.wanted = hud.answer(own) if hud.answer(own) != 0 or lesson == null else lesson.wanted()
 	if _line != null:
 		_line.text = "%d ms" % link.ping()
 		_panel.quiet = _result != null
 
 
+## Out of the way in the close-ups, when no button counts anyway.
+func _pad_strength() -> float:
+	if _result != null or sim.phase not in [FightSim.Phase.FIGHT, FightSim.Phase.FINISH]:
+		return 0.0
+	_super_close = _super_close and sim.freeze > 0
+	return 0.15 if _super_close else 1.0
+
+
+## The name of the power under the thumb changes with the stick.
+func _show_hints() -> void:
+	if not pad.visible:
+		return
+	var held: int = pad.bits & FightInput.WAYS
+	var moves: Dictionary = sim.defs[own].moves
+	var special: Move.Id = sim.special_of(own, held)
+	var bar: int = sim.defs[own].bar_of(special)
+	pad.special_part = 1.0 if bar < 0 else sim.fighters[own].bar(bar) / float(FightSim.BAR_FULL)
+	pad.special_color = Color.TRANSPARENT if bar < 0 else Hud.BAR_COLORS[bar]
+	pad.hints[FightInput.SPECIAL] = moves[special].title
+	pad.hints[FightInput.SUPER] = moves[Move.Id.SUPER].title if sim.phase == FightSim.Phase.FIGHT else ""
+
+
+## Shakes the hand of the one who is hit, and a little the one who hits.
+func _feel(event: Array) -> void:
+	var who: int = event[1]
+	match event[0]:
+		FightSim.Event.HIT:
+			var felt: Array = Haptics.HITS[clampi(event[4], 0, Haptics.HITS.size() - 1)]
+			_shake_hand(1 - who, felt[0], felt[1])
+			_shake_hand(who, felt[0] * 0.4, felt[1] * 0.6)
+		FightSim.Event.BLOCK:
+			_shake_hand(1 - who, 0.15, 0.04)
+		FightSim.Event.THROW, FightSim.Event.COUNTER:
+			_shake_hand(1 - who, 0.8, 0.18)
+			_shake_hand(who, 0.4, 0.1)
+		FightSim.Event.KNOCK_OUT:
+			for i: int in 2:
+				_shake_hand(i, 1.0, 0.4)
+
+
+func _shake_hand(fighter: int, strength: float, seconds: float) -> void:
+	if MatchSetup.mode == MatchSetup.Mode.TWO_PLAYERS:
+		Haptics.feel(fighter, strength, seconds)
+	elif fighter == own:
+		Haptics.feel(0, strength, seconds)
+
+
 func _react(event: Array) -> void:
 	_count(event)
+	Profile.note(event, own, sim)
 	hud.on_event(event)
 	world.react(sim, event)
 	if _voices != null:
 		_voices.call(&"on_event", sim, event)
 	_sounds.on_event(event)
+	_feel(event)
+	_super_close = _super_close or event[0] == FightSim.Event.SUPER
 	match event[0]:
 		FightSim.Event.HIT:
 			_shake([0.03, 0.015, 0.02, 0.045, 0.08, 0.11][event[4]])
@@ -269,10 +394,17 @@ func _winner_id(winner: int) -> StringName:
 	return &"" if winner == 2 else sim.defs[winner].id
 
 
+## Two people at one device have no common profile.
+func _progress(winner: int) -> Dictionary:
+	if MatchSetup.mode not in [MatchSetup.Mode.COMPUTER, MatchSetup.Mode.FRIEND]:
+		return {}
+	return Profile.finish(winner, own, sim.defs[own].id, link != null, MatchSetup.level)
+
+
 func _show_own_result(winner: int) -> void:
 	var text: String = "DRAW!" if winner == 2 else hud.names[winner].to_upper() + " JEET GAYE!"
 	_open(ResultCard.new(text, _winner_id(winner), hud.names, _facts(),
-			[["Play again", _again], ["Change fighters", _choose_again], ["Menu", _leave]]))
+			[["Play again", _again], ["Change fighters", _choose_again], ["Menu", _leave]], "", _progress(winner)))
 
 
 # --- Friend battle ----------------------------------------------------------
@@ -281,7 +413,7 @@ func _show_friend_result(winner: int) -> void:
 	_close_result()
 	var text: String = "DRAW!" if winner == 2 else link.names[winner].to_upper() + " JEET GAYE!"
 	var card: ResultCard = ResultCard.new(text, _winner_id(winner), hud.tags, _facts(),
-			[["Play again", _toggle_again], ["Lobby", _to_lobby], ["Leave", _leave_friend]], " ")
+			[["Play again", _toggle_again], ["Lobby", _to_lobby], ["Leave", _leave_friend]], " ", _progress(winner))
 	_open(card)
 	_again_button = card.buttons[0]
 	_line.get_parent().hide() # Its Leave button would be there twice.
@@ -331,7 +463,7 @@ func _on_friend_gone(reason: String) -> void:
 	_close_result()
 	link.last_reason = ""
 	_line.get_parent().hide()
-	_ask("Fight over", [["Friend battle", _leave_friend], ["Menu", _leave]], reason)
+	_ask("Fight over", [["Friend Battle", _leave_friend], ["Menu", _leave]], reason)
 
 
 func _close_result() -> void:
@@ -340,6 +472,9 @@ func _close_result() -> void:
 	if _result != null:
 		_result.queue_free()
 	_result = null
+	_above = null
+	PlayerKeys.mute()
+	pad.release_all()
 	_again_button = null
 
 
@@ -362,7 +497,9 @@ func _show_settings() -> void:
 ## The pause stays open under it.
 func _open_above(dialog: Dialog) -> void:
 	_result.hide()
+	_above = dialog
 	dialog.closed.connect(func() -> void:
+		_above = null
 		if _result != null:
 			_result.show()
 			_result.focus_first())

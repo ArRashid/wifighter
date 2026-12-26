@@ -8,6 +8,7 @@ enum Phase { INTRO, FIGHT, FINISH, FINISHER, ROUND_END, MATCH_END }
 enum Event {
 	ROUND, FIGHT, SWING, HIT, BLOCK, ARMOR, COUNTER, REFLECT, GRAB, THROW, ESCAPE, SHOT,
 	SHOTS_MEET, SUPER, POWER, LAND, KNOCK_OUT, FINISH_HIM, FINISHER, ROUND_WON, TIME_UP, MATCH_WON,
+	DASH, JUMP_AFTER, LOCKED,
 }
 
 const TICKS: int = 60
@@ -30,18 +31,42 @@ const STAND_HEIGHT: int = 1750
 const CROUCH_HEIGHT: int = 1100
 const FALL_HEIGHT: int = 800
 
+## Two presses of a direction within this time are a dash; the wish lasts for some ticks.
+const TAP_TICKS: int = 13
+const WISH_TICKS: int = 6
+const DASH_TICKS: int = 13
+## From this tick on a dash forward can become an attack or a jump.
+const DASH_FREE: int = 4
+const DASH_JUMP_DRIFT: int = 88
+
 const BUFFER_TICKS: int = 9
+## A direction this shortly after Special still changes which special it is.
+const LATE_WAY_TICKS: int = 3
 const HIT_STOP: int = 8
 const BLOCK_STOP: int = 6
+## The blow that ends a round is held longer.
+const KNOCK_OUT_STOP: int = 26
 const SUPER_STOP: int = 45
 ## A touched move can be cancelled for this long after its hitting part.
 const CANCEL_TICKS: int = 12
-const POWER_PART: int = 100
-const POWER_MAX: int = 300
-## Holding Special until this tick of the move spends a part of the bar on it.
+## Each of the three bars is full here.
+const BAR_FULL: int = 100
+## So full are the bars when a match begins.
+const BAR_START: int = 50
+## A blow this soon after the last one keeps up the pressure; a hit this soon after a block is an answer.
+const PRESSURE_TICKS: int = 100
+const PUNISH_TICKS: int = 60
+## The bar is spent at this tick of the move, when the direction can no longer change.
+const SPEND_TICK: int = LATE_WAY_TICKS + 1
+## A strong move speeds up in the picture from here on.
 const POWER_TICK: int = 10
 const HOLD_TICKS: int = 28
-const ESCAPE_TICKS: int = 9
+const ESCAPE_TICKS: int = 14
+## Block pressed this shortly before the blow is a perfect block; after letting go it needs a rest,
+## so that hammering the button does not help.
+const PERFECT_TICKS: int = 8
+const PERFECT_REST: int = 22
+const PERFECT_STUN: int = 4
 const DOWN_TICKS: int = 24
 const GET_UP_TICKS: int = 14
 const SAFE_TICKS: int = 8
@@ -72,6 +97,9 @@ var events: Array[Array] = []
 func _init(first: StringName, second: StringName, for_practice: bool = false) -> void:
 	defs = [Fighters.get_def(first), Fighters.get_def(second)]
 	fighters = [FighterState.new(), FighterState.new()]
+	for fighter: FighterState in fighters:
+		for k: int in 3:
+			fighter.set_bar(k, BAR_START)
 	practice = for_practice
 	_start_round()
 
@@ -85,6 +113,7 @@ func step(first_input: int, second_input: int) -> void:
 	if freeze > 0:
 		freeze -= 1
 		return
+	_run_bars()
 	_run_phase()
 	if phase == Phase.FINISHER or phase == Phase.MATCH_END:
 		return
@@ -104,6 +133,45 @@ func step(first_input: int, second_input: int) -> void:
 func def_move(i: int) -> Move:
 	var fighter: FighterState = fighters[i]
 	return defs[i].move(fighter.move, fighter.with_power == 1)
+
+
+## A move by its id. A shot that was sent back belongs to one fighter but is a move of the other.
+func known_move(i: int, id: int) -> Move:
+	return defs[i].moves[id] if defs[i].moves.has(id) else defs[1 - i].moves[id]
+
+
+enum Danger { NONE, BLOCK, GRAB, RUN_GRAB, HELD }
+
+## A blow this quick cannot be answered by anyone who waits for a warning.
+const WARN_FROM: int = 9
+const WARN_SHOT_TICKS: int = 45
+
+
+## What fighter i should defend against now. The screen shows it; the computer does not use it.
+func danger_for(i: int) -> Danger:
+	var fighter: FighterState = fighters[i]
+	var other: FighterState = fighters[1 - i]
+	if fighter.act == FighterState.Act.HELD:
+		return Danger.HELD if other.hold_move == Move.Id.GRAB and other.tick <= ESCAPE_TICKS else Danger.NONE
+	if phase != Phase.FIGHT or fighter.y > 0 or not (fighter.is_free() or fighter.act == FighterState.Act.BLOCK):
+		return Danger.NONE
+	for shot: ShotState in shots:
+		var way: int = (fighter.x - shot.x) * signi(shot.speed)
+		if shot.owner != i and shot.hits > 0 and way > -900 and way < absi(shot.speed) * WARN_SHOT_TICKS:
+			return Danger.BLOCK
+	if other.act != FighterState.Act.MOVE or other.contact != 0:
+		return Danger.NONE
+	var move: Move = def_move(1 - i)
+	if move.shot != Move.Shot.NONE or other.tick > move.startup + move.active:
+		return Danger.NONE
+	if move.landing:
+		return Danger.BLOCK
+	var far: int = move.reach + move.rush * (move.startup + move.active - other.tick) + defs[i].half_width + 150
+	if absi(other.x - fighter.x) > far:
+		return Danger.NONE
+	if move.level == Move.Level.THROW:
+		return Danger.RUN_GRAB if move.rush > 0 else Danger.GRAB
+	return Danger.BLOCK if move.startup >= WARN_FROM else Danger.NONE
 
 
 func shot_move(shot: ShotState) -> Move:
@@ -197,7 +265,9 @@ func _start_round() -> void:
 	for i: int in 2:
 		var fresh: FighterState = FighterState.new()
 		fresh.wins = fighters[i].wins
-		fresh.power = POWER_MAX if endless_power else fighters[i].power
+		for k: int in 3:
+			fresh.set_bar(k, fighters[i].bar(k))
+			fresh.set_used(k, fighters[i].is_used(k))
 		fresh.health = defs[i].health
 		fresh.x = -START_APART / 2 if i == 0 else START_APART / 2
 		fresh.face = 1 if i == 0 else -1
@@ -292,18 +362,55 @@ func _check_time() -> void:
 # --- Input ------------------------------------------------------------------
 
 func _read(fighter: FighterState, input: int) -> void:
-	var fresh: int = input & ~fighter.input & FightInput.BUTTONS
+	var before: int = fighter.input
+	var fresh: int = input & ~before & FightInput.BUTTONS
 	fighter.input = input
 	# A press made while a hit freezes everything waits for the end of it.
 	if freeze == 0:
 		fighter.buffer_age += 1
 	if fighter.buffer_age > BUFFER_TICKS:
 		fighter.buffer = 0
+	_read_taps(fighter, input & ~before)
+	_read_guard(fighter, input)
 	for button: int in FightInput.PRIORITY:
 		if fresh & button:
 			fighter.buffer = button
+			fighter.buffer_way = input & FightInput.WAYS & ~FightInput.UP
 			fighter.buffer_age = 0
 			break
+
+
+func _read_guard(fighter: FighterState, input: int) -> void:
+	if input & FightInput.BLOCK == 0:
+		if fighter.guard_age > 0:
+			fighter.guard_age = -PERFECT_REST
+		elif freeze == 0:
+			fighter.guard_age = mini(fighter.guard_age + 1, 0)
+	elif fighter.guard_age < 0:
+		fighter.guard_age = 99
+	elif freeze == 0 or fighter.guard_age == 0:
+		fighter.guard_age = mini(fighter.guard_age + 1, 99)
+
+
+func _read_taps(fighter: FighterState, pressed: int) -> void:
+	if freeze == 0:
+		fighter.tap_age = mini(fighter.tap_age + 1, 99)
+	if fighter.tap_age > WISH_TICKS:
+		fighter.dash = 0
+	var way: int = int(pressed & FightInput.RIGHT != 0) - int(pressed & FightInput.LEFT != 0)
+	if pressed & FightInput.DASH:
+		fighter.dash = _walk_direction(fighter) if _walk_direction(fighter) != 0 else fighter.face
+		fighter.tap = 0
+		fighter.tap_age = 0
+		return
+	if way == 0:
+		return
+	if fighter.tap == way and fighter.tap_age <= TAP_TICKS:
+		fighter.dash = way
+		fighter.tap = 0
+	else:
+		fighter.tap = way
+	fighter.tap_age = 0
 
 
 func _control(i: int) -> void:
@@ -312,9 +419,14 @@ func _control(i: int) -> void:
 		_look_at_other(i)
 		if _start_from_buffer(i, 0):
 			return
+		if fighter.dash != 0 and phase != Phase.ROUND_END and fighter.input & (FightInput.UP | FightInput.DOWN) == 0:
+			_start_dash(i)
+			return
 		var walk: int = _walk_direction(fighter)
 		if phase == Phase.ROUND_END:
 			_stand(fighter, FighterState.Act.IDLE)
+		elif fighter.input & FightInput.BLOCK:
+			_stand(fighter, FighterState.Act.GUARD)
 		elif fighter.input & FightInput.UP:
 			fighter.begin(FighterState.Act.JUMP_START)
 			fighter.vx = walk * JUMP_DRIFT
@@ -325,15 +437,60 @@ func _control(i: int) -> void:
 			fighter.x += walk * (defs[i].walk if walk == fighter.face else defs[i].walk_back)
 		else:
 			_stand(fighter, FighterState.Act.IDLE)
+	elif fighter.act == FighterState.Act.DASH:
+		if fighter.tick < DASH_FREE or not _dashes_forward(fighter) or _start_from_buffer(i, 0):
+			return
+		if fighter.input & FightInput.UP:
+			fighter.begin(FighterState.Act.JUMP_START)
+			fighter.vx = fighter.face * DASH_JUMP_DRIFT
 	elif fighter.act == FighterState.Act.AIR and fighter.air_used == 0:
 		if fighter.buffer == FightInput.PUNCH:
 			_start_move(i, Move.Id.AIR_PUNCH)
 		elif fighter.buffer == FightInput.KICK:
 			_start_move(i, Move.Id.AIR_KICK)
+	elif fighter.act == FighterState.Act.MOVE and fighter.move == Move.Id.AIR_PUNCH and fighter.contact == 1:
+		if fighter.buffer == FightInput.KICK:
+			_start_move(i, Move.Id.AIR_KICK)
+	elif fighter.act == FighterState.Act.MOVE and fighter.move == Move.Id.SPECIAL and fighter.tick <= LATE_WAY_TICKS:
+		_correct_special(i)
 	elif fighter.act == FighterState.Act.MOVE and fighter.contact != 0 and fighter.y == 0:
 		var move: Move = def_move(i)
 		if move.shot != Move.Shot.NONE or fighter.tick <= move.startup + move.active + CANCEL_TICKS:
-			_start_from_buffer(i, move.rank)
+			if not _start_from_buffer(i, move.rank) and move.jump_after and fighter.contact == 1 \
+					and fighter.input & FightInput.UP:
+				fighter.begin(FighterState.Act.JUMP_START)
+				fighter.vx = fighter.face * JUMP_DRIFT
+				events.append([Event.JUMP_AFTER, i])
+
+
+## Thumbs are not exact: the direction may arrive just after the button.
+func _correct_special(i: int) -> void:
+	var fighter: FighterState = fighters[i]
+	if fighter.input & FightInput.WAYS == 0 or fighter.input & FightInput.SPECIAL == 0:
+		return
+	fighter.buffer = FightInput.SPECIAL
+	fighter.buffer_way = fighter.input & FightInput.WAYS
+	var id: Move.Id = _wanted_move(i)
+	fighter.buffer = 0
+	if id == Move.Id.SPECIAL or not is_ready(i, id) or (defs[i].moves[id].shot != Move.Shot.NONE and _has_shot(i)):
+		return
+	_start_move(i, id)
+
+
+func _start_dash(i: int) -> void:
+	var fighter: FighterState = fighters[i]
+	var way: int = fighter.dash
+	fighter.dash = 0
+	fighter.begin(FighterState.Act.DASH)
+	fighter.vx = way * (defs[i].walk * 2 + 15 if way == fighter.face else defs[i].walk_back * 2 + 8)
+	if way == fighter.face:
+		_fill(i, PowerBar.Source.RUN, 28)
+		_fill(i, PowerBar.Source.CHARGE, 14)
+	events.append([Event.DASH, i, int(way == fighter.face)])
+
+
+func _dashes_forward(fighter: FighterState) -> bool:
+	return signi(fighter.vx) == fighter.face
 
 
 func _stand(fighter: FighterState, act: FighterState.Act) -> void:
@@ -354,43 +511,94 @@ func _look_at_other(i: int) -> void:
 ## Starts the move of the last button. `above` is the rank it has to beat; 0 is free.
 func _start_from_buffer(i: int, above: int) -> bool:
 	var fighter: FighterState = fighters[i]
-	var id: Move.Id = _wanted_move(fighter)
+	var id: Move.Id = _wanted_move(i)
 	if id == Move.Id.NONE:
 		return false
 	var rank: int = defs[i].moves[id].rank
-	if above > 0 and (rank <= above or id == Move.Id.GRAB):
+	var follows: bool = id == Move.Id.KICK_2
+	if above > 0 and ((rank <= above and not follows) or id == Move.Id.GRAB):
 		return false
-	if id == Move.Id.SUPER and (fighter.power < POWER_MAX or phase != Phase.FIGHT):
+	if Move.is_super(id) and (not super_ready(i) or phase != Phase.FIGHT):
 		return false
-	if defs[i].moves[id].shot != Move.Shot.NONE and id != Move.Id.SUPER and _has_shot(i):
+	if not is_ready(i, id):
+		_wait_for_bar(i, id)
+		return false
+	if defs[i].moves[id].shot != Move.Shot.NONE and not Move.is_super(id) and _has_shot(i):
 		return false
 	_start_move(i, id)
 	return true
 
 
-func _wanted_move(fighter: FighterState) -> Move.Id:
-	var down: bool = fighter.input & FightInput.DOWN != 0
+## The buttons as a move. Powers that only some fighters have fall back to the usual one.
+func _wanted_move(i: int) -> Move.Id:
+	var fighter: FighterState = fighters[i]
+	# What was held at the press counts, even if a hit froze everything since.
+	var held: int = fighter.buffer_way if fighter.buffer_way != 0 else fighter.input
+	var down: bool = held & FightInput.DOWN != 0
 	match fighter.buffer:
 		FightInput.PUNCH:
 			if fighter.act == FighterState.Act.MOVE and fighter.move in [Move.Id.PUNCH, Move.Id.LOW_PUNCH]:
 				return Move.Id.PUNCH_2
+			if fighter.act == FighterState.Act.MOVE and fighter.move in [Move.Id.PUNCH_2, Move.Id.DASH_PUNCH]:
+				return Move.Id.PUNCH_3
+			if fighter.act == FighterState.Act.DASH and not down:
+				return Move.Id.DASH_PUNCH
 			return Move.Id.LOW_PUNCH if down else Move.Id.PUNCH
 		FightInput.KICK:
+			if fighter.act == FighterState.Act.MOVE and fighter.move == Move.Id.KICK:
+				return Move.Id.KICK_2
+			if fighter.act == FighterState.Act.DASH and not down:
+				return Move.Id.DASH_KICK
 			return Move.Id.LOW_KICK if down else Move.Id.KICK
 		FightInput.GRAB:
 			return Move.Id.GRAB
 		FightInput.SPECIAL:
-			if down:
-				return Move.Id.SPECIAL_DOWN
-			return Move.Id.SPECIAL_FORWARD if _walk_direction(fighter) == fighter.face else Move.Id.SPECIAL
+			return special_of(i, held)
 		FightInput.SUPER:
 			return Move.Id.SUPER
 	return Move.Id.NONE
 
 
+## Which special fighter i does with these directions held; the touch buttons show its name.
+func special_of(i: int, held: int) -> Move.Id:
+	var ahead: int = (int(held & FightInput.RIGHT != 0) - int(held & FightInput.LEFT != 0)) * fighters[i].face
+	if held & FightInput.DOWN:
+		return Move.Id.SPECIAL_DOWN
+	if ahead < 0 and defs[i].moves.has(Move.Id.SPECIAL_CROWD) and is_ready(i, Move.Id.SPECIAL_CROWD):
+		return Move.Id.SPECIAL_CROWD
+	if ahead < 0 and defs[i].moves.has(Move.Id.SPECIAL_BACK):
+		return Move.Id.SPECIAL_BACK
+	return Move.Id.SPECIAL_FORWARD if ahead > 0 else Move.Id.SPECIAL
+
+
+## A move with a bar works only while that bar is full.
+func is_ready(i: int, id: int) -> bool:
+	var bar: int = defs[i].bar_of(id)
+	return bar < 0 or fighters[i].bar(bar) >= BAR_FULL
+
+
+## Every bar is full, or was used since the last Super.
+func super_ready(i: int) -> bool:
+	for k: int in 3:
+		if not fighters[i].is_used(k) and fighters[i].bar(k) < BAR_FULL:
+			return false
+	return true
+
+
+## The direction may still arrive and change the move; then the press is lost.
+func _wait_for_bar(i: int, id: int) -> void:
+	var fighter: FighterState = fighters[i]
+	if fighter.buffer_age < LATE_WAY_TICKS:
+		if fighter.input & FightInput.SPECIAL and fighter.input & FightInput.WAYS & ~FightInput.UP:
+			fighter.buffer_way = fighter.input & FightInput.WAYS & ~FightInput.UP
+		return
+	fighter.buffer = 0
+	events.append([Event.LOCKED, i, defs[i].bar_of(id)])
+
+
 func _start_move(i: int, id: Move.Id) -> void:
 	var fighter: FighterState = fighters[i]
-	if id == Move.Id.SUPER and fighter.act == FighterState.Act.MOVE and fighter.contact == 1:
+	if Move.is_super(id) and fighter.act == FighterState.Act.MOVE and fighter.contact == 1:
 		_shock(1 - i, defs[i].moves[id])
 	if fighter.y == 0:
 		_look_at_other(i)
@@ -399,15 +607,17 @@ func _start_move(i: int, id: Move.Id) -> void:
 		fighter.air_used = 1
 	fighter.begin(FighterState.Act.MOVE)
 	fighter.move = id
-	fighter.with_power = 0
+	fighter.with_power = int(defs[i].bar_of(id) >= 0)
 	fighter.contact = 0
 	fighter.armor_used = 0
 	fighter.buffer = 0
-	if id == Move.Id.SUPER:
+	if Move.is_super(id):
 		if not endless_power:
-			fighter.power = 0
+			for k: int in 3:
+				fighter.set_bar(k, 0)
+				fighter.set_used(k, false)
 		freeze = SUPER_STOP
-		events.append([Event.SUPER, i])
+		events.append([Event.SUPER, i, id])
 
 
 ## A Super at the end of a combo starts slowly: the opponent stares at it until it hits.
@@ -445,6 +655,10 @@ func _advance(i: int) -> void:
 		FighterState.Act.AIR:
 			_fly(fighter)
 			if fighter.y == 0:
+				_be_free(fighter)
+		FighterState.Act.DASH:
+			fighter.x += fighter.vx
+			if fighter.tick >= DASH_TICKS:
 				_be_free(fighter)
 		FighterState.Act.MOVE:
 			_advance_move(i)
@@ -513,13 +727,11 @@ func _slide(fighter: FighterState) -> void:
 func _advance_move(i: int) -> void:
 	var fighter: FighterState = fighters[i]
 	var move: Move = def_move(i)
-	if fighter.tick == POWER_TICK and defs[i].powered.has(fighter.move) \
-			and fighter.input & FightInput.SPECIAL and fighter.power >= POWER_PART:
-		fighter.with_power = 1
-		if not endless_power:
-			fighter.power -= POWER_PART
-		move = def_move(i)
-		events.append([Event.POWER, i])
+	if fighter.tick == SPEND_TICK and fighter.with_power == 1:
+		var bar: int = defs[i].bar_of(fighter.move)
+		fighter.set_bar(bar, BAR_FULL if endless_power else 0)
+		fighter.set_used(bar, true)
+		events.append([Event.POWER, i, fighter.move])
 	if fighter.tick == move.startup + 1:
 		events.append([Event.SWING, i, fighter.move])
 		if move.shot != Move.Shot.NONE:
@@ -563,7 +775,8 @@ func _advance_hold(i: int) -> void:
 		return
 	var move: Move = defs[i].move(fighter.hold_move, fighter.with_power == 1)
 	other.combo += 1
-	_hurt(1 - i, i, move.damage, fighter.with_power == 0)
+	_hurt(1 - i, move.damage)
+	_learn(i, 1 - i, fighter.hold_move, move.damage)
 	events.append([Event.THROW, i, fighter.hold_move, move.damage])
 	_throw_down(other, fighter.face * 95, 75)
 	_be_free(fighter)
@@ -638,7 +851,7 @@ func _touches(i: int) -> bool:
 	if fighter.contact != 0 or not box.has_area() or not _can_be_hit(1 - i):
 		return false
 	if def_move(i).level == Move.Level.THROW:
-		var steady: bool = other.is_free() or other.act == FighterState.Act.MOVE
+		var steady: bool = other.is_free() or other.act in [FighterState.Act.MOVE, FighterState.Act.DASH]
 		if other.y > 0 or other.safe > 0 or not steady:
 			return false
 	return box.intersects(body_box(1 - i))
@@ -698,9 +911,11 @@ func _strike(from: int, to: int, move: Move, shot: ShotState) -> void:
 	if surprised:
 		damage = damage * 120 / 100
 	other.combo += 1
-	_hurt(to, from, damage, _earns_power(from, shot))
-	freeze = HIT_STOP + (4 if move.rank >= 4 else 0)
-	events.append([Event.HIT, from, to, damage, move.rank, int(surprised)])
+	_hurt(to, damage)
+	if _earns(from, shot):
+		_learn(from, to, fighter.move if shot == null else shot.move, damage)
+	freeze = HIT_STOP + (4 if move.rank >= 4 else 0) + move.stop
+	events.append([Event.HIT, from, to, damage, move.rank, int(surprised), fighter.move if shot == null else shot.move])
 	if other.health <= 0:
 		_throw_down(other, away * 80, 110)
 		return
@@ -725,16 +940,19 @@ func _is_throwing(i: int, shot: ShotState) -> bool:
 	return fighters[i].act == FighterState.Act.MOVE and fighters[i].move == shot.move and shot.maker == i
 
 
-func _earns_power(from: int, shot: ShotState) -> bool:
+## Strong moves and Supers do not fill the bars again by themselves.
+func _earns(from: int, shot: ShotState) -> bool:
 	if shot != null:
-		return shot.with_power == 0 and shot.move != Move.Id.SUPER
-	return fighters[from].with_power == 0 and fighters[from].move != Move.Id.SUPER
+		return shot.with_power == 0 and not Move.is_super(shot.move)
+	return fighters[from].with_power == 0 and not Move.is_super(fighters[from].move)
 
 
 func _blocks(i: int, move: Move, away: int) -> bool:
 	var fighter: FighterState = fighters[i]
 	if fighter.y > 0 or not (fighter.is_free() or fighter.act == FighterState.Act.BLOCK):
 		return false
+	if fighter.input & FightInput.BLOCK:
+		return move.level != Move.Level.THROW
 	if _walk_direction(fighter) != away:
 		return false
 	var down: bool = fighter.input & FightInput.DOWN != 0
@@ -754,15 +972,35 @@ func _block(from: int, to: int, move: Move, shot: ShotState, away: int) -> void:
 		fighters[from].contact = 2
 	other.begin(FighterState.Act.BLOCK)
 	other.stun = move.block_stun
+	if other.input & FightInput.BLOCK:
+		if other.guard_age > 0 and other.guard_age <= PERFECT_TICKS:
+			_block_perfectly(from, to, move)
+			return
+		_fill(to, PowerBar.Source.BLOCK, 54)
+	else:
+		# Reading high and low with the stick is worth more than holding a button.
+		_fill(to, PowerBar.Source.BLOCK, 60)
+	_fill(to, PowerBar.Source.HURT, 5)
+	other.guard_end = 0
 	# Blocked specials still hurt a little, but never beat anyone.
 	if move.rank >= 4:
 		other.health = maxi(1, other.health - move.damage / 10)
-	if _earns_power(from, shot):
-		_gain(from, 4)
-	_gain(to, 6)
+	if _earns(from, shot):
+		_press_on(from, 24)
 	freeze = BLOCK_STOP
 	_push(from, to, away * (move.push + 15), shot)
-	events.append([Event.BLOCK, from, to])
+	events.append([Event.BLOCK, from, to, move.rank, 0])
+
+
+## No harm, no push, and ready to strike back at once.
+func _block_perfectly(from: int, to: int, move: Move) -> void:
+	fighters[to].stun = PERFECT_STUN
+	fighters[to].vx = 0
+	_fill(to, PowerBar.Source.BLOCK, 67)
+	_fill(to, PowerBar.Source.PUNISH, 25)
+	fighters[to].guard_end = 0
+	freeze = BLOCK_STOP + 4
+	events.append([Event.BLOCK, from, to, move.rank, 1])
 
 
 func _absorb(from: int, to: int, move: Move, shot: ShotState) -> void:
@@ -770,7 +1008,7 @@ func _absorb(from: int, to: int, move: Move, shot: ShotState) -> void:
 	other.armor_used += 1
 	if shot == null:
 		fighters[from].contact = 2
-	_hurt(to, from, mini(move.damage / 2, other.health - 1), false)
+	_hurt(to, mini(move.damage / 2, other.health - 1))
 	other.combo_damage = 0
 	freeze = HIT_STOP
 	events.append([Event.ARMOR, to])
@@ -780,7 +1018,7 @@ func _absorb(from: int, to: int, move: Move, shot: ShotState) -> void:
 func _catch(from: int, to: int, answer: Move) -> void:
 	var fighter: FighterState = fighters[from]
 	fighter.combo += 1
-	_hurt(from, to, answer.damage, fighters[to].with_power == 0)
+	_hurt(from, answer.damage)
 	events.append([Event.COUNTER, to, from, answer.damage])
 	freeze = HIT_STOP + 6
 	if fighter.y > 0:
@@ -809,19 +1047,66 @@ func _throw_down(fighter: FighterState, speed: int, lift: int) -> void:
 	fighter.y = maxi(fighter.y, 1)
 
 
-func _gain(i: int, amount: int) -> void:
-	fighters[i].power = POWER_MAX if endless_power else mini(POWER_MAX, fighters[i].power + amount)
+# --- The three small bars ----------------------------------------------------
+
+## Everything ready; for practice, the lesson and tests.
+func fill_bars(i: int) -> void:
+	for k: int in 3:
+		fighters[i].set_bar(k, BAR_FULL)
 
 
-func _hurt(to: int, from: int, damage: int, earns: bool) -> void:
+func _run_bars() -> void:
+	if phase != Phase.FIGHT:
+		return
+	for i: int in 2:
+		var fighter: FighterState = fighters[i]
+		fighter.attack_age = mini(999, fighter.attack_age + 1)
+		fighter.guard_end = mini(999, fighter.guard_end + 1)
+		if tick % 7 == 0:
+			_fill(i, PowerBar.Source.TIME, 1)
+			if fighter.act == FighterState.Act.GUARD:
+				_fill(i, PowerBar.Source.BLOCK, 1)
+			if fighter.act == FighterState.Act.WALK and _walk_direction(fighter) == fighter.face:
+				_fill(i, PowerBar.Source.RUN, 5)
+		if endless_power:
+			fill_bars(i)
+
+
+## Fills those bars of fighter i that live from this.
+func _fill(i: int, source: PowerBar.Source, points: int) -> void:
+	for k: int in 3:
+		if defs[i].bars[k].source == source:
+			fighters[i].set_bar(k, mini(BAR_FULL, fighters[i].bar(k) + maxi(1, points * defs[i].bars[k].rate / 100)))
+
+
+## Every nature sees a landed blow in its own way.
+func _learn(from: int, to: int, id: int, damage: int) -> void:
+	_fill(from, PowerBar.Source.HIT, damage / 4 + 14)
+	_press_on(from, 34)
+	_fill(from, PowerBar.Source.COMBO, 12 + 10 * mini(fighters[to].combo, 5))
+	_fill(from, PowerBar.Source.PUNISH, 75 if fighters[from].guard_end <= PUNISH_TICKS else 16)
+	if id in [Move.Id.KICK, Move.Id.KICK_2, Move.Id.LOW_KICK, Move.Id.AIR_KICK, Move.Id.DASH_KICK]:
+		_fill(from, PowerBar.Source.KICK, 55)
+		_fill(from, PowerBar.Source.LOW, 55)
+	elif id == Move.Id.LOW_PUNCH:
+		_fill(from, PowerBar.Source.LOW, 45)
+	_fill(from, PowerBar.Source.CHARGE, 50 if id in [Move.Id.DASH_KICK, Move.Id.DASH_PUNCH] else 12)
+
+
+## A blow that touched, blocked or not.
+func _press_on(i: int, points: int) -> void:
+	_fill(i, PowerBar.Source.PRESSURE, points if fighters[i].attack_age <= PRESSURE_TICKS else points / 3)
+	fighters[i].attack_age = 0
+
+
+func _hurt(to: int, damage: int) -> void:
 	var other: FighterState = fighters[to]
-	if earns:
-		_gain(from, damage / 7 + 3)
-	_gain(to, damage / 9)
+	# Again and again: every further blow in a row makes it grow faster.
+	_fill(to, PowerBar.Source.HURT, damage / 6 + 4 + 3 * mini(other.combo, 4))
 	other.combo_damage += damage
 	if phase == Phase.FINISH:
-		_throw_down(other, fighters[from].face * 80, 110)
-		_end_round(from)
+		_throw_down(other, fighters[1 - to].face * 80, 110)
+		_end_round(1 - to)
 		events.append([Event.KNOCK_OUT, to])
 		return
 	other.health = maxi(1 if practice else 0, other.health - damage)
@@ -835,6 +1120,7 @@ func _check_knock_out() -> void:
 		events.append([Event.KNOCK_OUT, 0])
 		_end_round(2)
 		return
+	freeze = maxi(freeze, KNOCK_OUT_STOP)
 	var best: int = _standing()
 	if fighters[best].wins == ROUNDS_TO_WIN - 1:
 		shots.clear()
@@ -857,7 +1143,7 @@ func _send_shot(i: int, move: Move) -> void:
 	shot.speed = fighter.face * move.shot_speed
 	shot.hits = move.shot_hits
 	# The crowd comes running from behind its leader.
-	shot.x = fighter.x + fighter.face * (-1500 if move.shot == Move.Shot.CROWD else 650)
+	shot.x = fighter.x + fighter.face * (-1500 if move.is_crowd() else 650)
 	shots.append(shot)
 	events.append([Event.SHOT, i, move.shot])
 

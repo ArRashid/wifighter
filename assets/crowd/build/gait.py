@@ -88,7 +88,7 @@ class Body:
 
 
 def pose(body, gait, at, how):
-    """`how`: arms (swing, stick, flag, cheer), bent (degrees), lift, sway, seed."""
+    """`how`: arms (swing, stick, flag, cheer, and those of _busy), bent (degrees), lift, sway, seed."""
     body.reset()
     size = body.joints["head"].z / 1.51
     run = gait == RUN
@@ -157,10 +157,75 @@ def _grip(body, side, grip, wanted):
     body.turn(f"hand_{side}", now.rotation_difference(wanted))
 
 
+def _aim(body, side, rest, wanted):
+    """Turns the hand so that both of its directions of the rest pose (to the thumb, along the fingers) look as wanted."""
+    def frame(a, b):
+        a = a.normalized()
+        b = (b - a * b.dot(a)).normalized()
+        return Matrix((a, b, a.cross(b))).transposed()
+    goal = (frame(*wanted) @ frame(*rest).transposed()).to_quaternion()
+    turn = goal @ body.now[f"hand_{side}"].to_quaternion().inverted()
+    axis = (body.place(f"hand_{side}") - body.place(f"lowerarm_{side}")).normalized()
+    along = 2 * math.atan2(Vector((turn.x, turn.y, turn.z)).dot(axis), turn.w)
+    along = (along + math.pi) % math.tau - math.pi
+    body.turn(f"lowerarm_{side}", Quaternion(axis, along * 0.6))
+    body.turn(f"hand_{side}", goal @ body.now[f"hand_{side}"].to_quaternion().inverted())
+
+
+def _busy(body, gait, at, how, size, beat):
+    """Hands of the fans and of the press."""
+    arms, axes = how["arms"], how.get("axes", {})
+    left, right = body.place("upperarm_l"), body.place("upperarm_r")
+    if arms == "plate":
+        # Twice in a step the spoon meets the plate, which is held up beside the face, flat side to the camera.
+        hit = 0.5 + 0.5 * beat(0.1)
+        _hand(body, "l", left + Vector((-0.17, -0.37, 0.10 + 0.02 * beat(0.4))) * size, Vector((0.5, 0.2, -1)))
+        _aim(body, "l", axes["l"], (Vector((-0.1, 1.0, 0.35)), Vector((0.1, -0.35, 1.0))))
+        _hand(body, "r", right + Vector((0.0, -0.24 - 0.05 * hit, 0.14 + 0.13 * (1 - hit))) * size, Vector((-1, 0.1, -0.6)))
+        _aim(body, "r", axes["r"], (Vector((0.35 + 0.35 * hit, -0.75, 0.75 - 0.6 * hit)), Vector((0.5, -0.5, -0.4))))
+    elif arms == "phone":
+        _swing(body, "l", gait, at, size)
+        _hand(body, "r", right + Vector((-0.03, -0.22, 0.42 + 0.02 * beat(0.5))) * size, Vector((-1, -0.2, -0.4)))
+        _aim(body, "r", axes["r"], (Vector((0.0, 0.12 * beat(0.4), 1)), Vector((0.75, -0.6, 0.1))))
+    elif arms == "both":
+        wave = math.cos(math.tau * (2 * at))
+        for side, root, flip in (("l", left, 1), ("r", right, -1)):
+            _hand(body, side, root + Vector((flip * (0.13 + 0.03 * wave), -0.12 - 0.05 * wave * flip, 0.44 + 0.03 * beat(0.4))) * size, Vector((flip, -0.3, -0.4)))
+    elif arms == "mic":
+        _swing(body, "l", gait, at, size, 0.8)
+        # Higher than the face of the one who shall say something, and always a little nearer.
+        _hand(body, "r", right + Vector((0.05, -0.46, 0.05 + 0.02 * beat(0.4))) * size, Vector((-0.6, 0.4, -1)))
+        _aim(body, "r", axes["r"], (Vector((0.05, -0.62, 0.8)), Vector((0.25, -0.75, -0.6))))
+    elif arms == "boom":
+        chest = body.place("spine_03")
+        up = Vector((0.04, -1.0, 0.20 + 0.03 * beat(0.3))).normalized()
+        low = chest + Vector((-0.13, -0.10, 0.50 + 0.012 * beat(0.35))) * size
+        _hand(body, "r", low, Vector((-1, 0.1, -0.3)))
+        _grip(body, "r", how["grip"], up)
+        pole = body.now["hand_r"] @ how["at"] + up * 0.30 * size
+        wrist = pole + Vector((0.05, 0.05, -0.05)) * size
+        for _ in range(4):
+            _hand(body, "l", wrist, Vector((0.9, -0.2, -0.6)))
+            _grip(body, "l", how["grip_l"], up)
+            wrist += pole - body.now["hand_l"] @ how["at_l"]
+    elif arms == "tv":
+        _swing(body, "l", gait, at, size, 0.7)
+        _hand(body, "r", body.now["spine_03"] @ how["lens"] + Vector((-0.02, 0.05, -0.05)) * size, Vector((-0.8, -0.1, -1)))
+        _aim(body, "r", axes["r"], (Vector((0.3, 0.6, 0.8)), Vector((0.2, -0.7, 0.6))))
+    elif arms == "photo":
+        for side, flip in (("l", 1), ("r", -1)):
+            goal = body.now["head"] @ (how["lens"] + Vector((flip * 0.085, -0.01, -0.05)) * size)
+            _hand(body, side, goal + Vector((flip * 0.02, 0.06, -0.05)) * size, Vector((flip * 0.7, 0.0, -1)))
+            _aim(body, side, axes[side], (Vector((-flip * 0.4, 0.5, 0.7)), Vector((-flip * 0.25, -0.6, 0.7))))
+
+
 def _arms(body, gait, at, how, size):
     arms = how["arms"]
     run = gait == RUN
     beat = lambda late=0.0: math.cos(math.tau * (2 * at - late))
+    if arms in ("plate", "phone", "both", "mic", "boom", "tv", "photo"):
+        _busy(body, gait, at, how, size, beat)
+        return
     if arms in ("swing", "cheer", "stick"):
         _swing(body, "l", gait, at, size, 0.8 if arms == "stick" else 1.0)
     if arms == "swing":

@@ -6,7 +6,7 @@
 
 | Fight | Super | Choose |
 |---|---|---|
-| ![Modi Ji kicks Gandhi Ji in a TV news studio](fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg) | ![Sona Machine: Rahul Ji shoots gold at Modi Ji](fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg) | ![Choosing one of four fighters and the level](fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg) |
+| ![Modi Ji kicks Gandhi Ji in a TV news studio](fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg) | ![Khela Hobe: Mamata Ji kicks a giant football at Rahul Ji](fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg) | ![Choosing one of five fighters and the level](fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg) |
 
 ## ⚡ Get it
 
@@ -24,21 +24,23 @@ The first two are the same file, so you can change between them freely. Friend b
 
 | Part | Content |
 |---|---|
-| Fighters | Modi Ji (power), Gandhi Ji (counter), Rahul Ji (speed) and Kejriwal Ji (trouble), each with 3 specials, a Super and a finisher |
-| Modes | Friend battle, computer (Easy, Medium, Hard), practice; two players on one PC |
+| Fighters | Modi Ji (power), Gandhi Ji (counter), Rahul Ji (speed), Kejriwal Ji (trouble) and Mamata Ji (striker), each with own powers, a Super and a finisher |
+| Power bars | Three for each fighter, each filled in its own way. A full bar opens one power; all three open the Super |
+| Modes | Friend battle, solo (Easy, Medium, Hard), Learn to Fight, practice; two players on one PC. Tournament is planned |
 | Stage | The loudest news studio of India |
 | Joining | Search the Wi-Fi, scan a QR code, or type the address |
 | Network | Rollback: your own buttons answer quickly, even on a poor line |
-| Controls | Smart touch buttons, keyboard, gamepad |
+| Controls | Touch buttons you can move, keyboard, gamepad; warnings show how to defend |
 
 ## 🥊 Moves
 
-| Button | Modi Ji | Gandhi Ji | Rahul Ji | Kejriwal Ji |
-|---|---|---|---|---|
-| Special | Mic Drop | Salt Wave | Aloo Toss | Khaansi Cloud |
-| Forward + Special | Jhappi Grab | Lathi Sweep | Bharat Jodo Dash | Jhaadu Sweep |
-| Down + Special | 56-inch Chest | Charkha Shield | Escape Velocity | Dharna |
-| Super, full power | Surprise Landing | Dandi March | Sona Machine | Free Bijli |
+| Button | Modi Ji | Gandhi Ji | Rahul Ji | Kejriwal Ji | Mamata Ji |
+|---|---|---|---|---|---|
+| Special | Mic Drop | Salt Wave | Aloo Toss | Khaansi Cloud | Penalty Kick |
+| Forward + Special | Jhappi Grab | Lathi Sweep | Bharat Jodo Dash | Jhaadu Sweep | Scooty Ride |
+| Down + Special | 56-inch Chest | Charkha Shield | Escape Velocity | Dharna | Cholbe Na! |
+| Back + Special | Godi Media, or Andhbhakt | | | | |
+| Super, all bars | Surprise Landing | Dandi March | Sona Machine | Free Bijli | Khela Hobe! |
 
 ## 🔧 Run it from source
 

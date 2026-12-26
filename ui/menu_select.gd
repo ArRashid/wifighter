@@ -1,11 +1,11 @@
 class_name MenuSelect
 extends MenuPage
-## Both fighters, the level of the computer, and the button that starts the fight.
+## Both fighters, the level of the rival, and the button that starts the fight.
 
 const TITLES: Dictionary[MatchSetup.Mode, String] = {
-	MatchSetup.Mode.COMPUTER: "Fight the computer",
-	MatchSetup.Mode.PRACTICE: "Practice",
-	MatchSetup.Mode.TWO_PLAYERS: "Two players",
+	MatchSetup.Mode.COMPUTER: "Solo",
+	MatchSetup.Mode.PRACTICE: "Free Practice",
+	MatchSetup.Mode.TWO_PLAYERS: "Two Players",
 }
 
 var _cards: Array[FighterCard] = []
@@ -31,8 +31,9 @@ func _ready() -> void:
 		var card: FighterCard = FighterCard.new(_role(i), i == 1)
 		card.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE if i == 0 else PRESET_RIGHT_WIDE)
 		card.offset_top = 78
-		card.offset_right = 306 if i == 0 else 0
-		card.offset_left = 0 if i == 0 else -306
+		card.offset_right = 344 if i == 0 else 0
+		card.offset_left = 0 if i == 0 else -344
+		card.grow_horizontal = GROW_DIRECTION_END if i == 0 else GROW_DIRECTION_BEGIN
 		card.picked.connect(_pick.bind(i))
 		add_child(card)
 		card.show_fighter(MatchSetup.fighters[i])
@@ -40,8 +41,8 @@ func _ready() -> void:
 	var middle: VBoxContainer = UiTheme.column(14)
 	middle.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
 	middle.grow_vertical = GROW_DIRECTION_BEGIN
-	middle.offset_left = 350
-	middle.offset_right = -350
+	middle.offset_left = 384
+	middle.offset_right = -384
 	add_child(middle)
 	if MatchSetup.mode == MatchSetup.Mode.COMPUTER:
 		var levels: HBoxContainer = UiTheme.row(10)
@@ -61,7 +62,7 @@ func _ready() -> void:
 func _role(i: int) -> String:
 	if MatchSetup.mode == MatchSetup.Mode.TWO_PLAYERS:
 		return "Player %d" % (i + 1)
-	return "You" if i == 0 else "Opponent"
+	return "You" if i == 0 else "Rival"
 
 
 func _pick(id: StringName, i: int) -> void:
@@ -77,7 +78,7 @@ func shade() -> Texture2D:
 
 
 func focus_first() -> void:
-	if not DisplayServer.is_touchscreen_available():
+	if PadFocus.is_wanted():
 		_fight.grab_focus()
 
 

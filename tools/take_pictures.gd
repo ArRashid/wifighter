@@ -52,13 +52,13 @@ func _initialize() -> void:
 	await _save("jhappi")
 	await _frames(120)
 	_place(1500)
-	_fight.sim.fighters[1].power = 300
+	_fight.sim.fill_bars(1)
 	await _tap(0, FightInput.SUPER)
 	await _frames(74)
 	await _save("dandi_march")
 	await _frames(230)
 	_place(1500)
-	_fight.sim.fighters[0].power = 300
+	_fight.sim.fill_bars(0)
 	await _tap(FightInput.SUPER)
 	await _frames(96)
 	await _save("landing")
@@ -79,7 +79,7 @@ func _initialize() -> void:
 	_fight.pad.visible = true
 	_fight.practice.show_boxes = true
 	_place(800)
-	_fight.sim.fighters[0].power = 300
+	_fight.sim.fill_bars(0)
 	await _tap(FightInput.KICK)
 	await _frames(9)
 	await _save("practice")

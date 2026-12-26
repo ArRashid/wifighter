@@ -2,6 +2,7 @@
 
 blender -b --python marchers.py -- <out folder> <number> [picture size, 512]
 Writes <number>.npz (points, weights, movements) and <number>.png (painted with soft light).
+With CROWD=fans or CROWD=press it builds somebody of casts.py instead.
 Needs the MPFB add-on and the MakeHuman system assets, like `assets/studio/build/people.py`.
 """
 import math
@@ -16,6 +17,7 @@ from mathutils import Matrix, Quaternion, Vector, noise
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "..", "studio", "build")]
+import casts  # noqa: E402
 import gait  # noqa: E402
 import people as p  # noqa: E402
 
@@ -50,9 +52,9 @@ CAST = [
          beard=1, hair=(0.06, 0.055, 0.05), how=dict(arms="swing", sway=1.1), face={"chin/chin-width-incr": 0.6}),
 ]
 ARGS = sys.argv[sys.argv.index("--") + 1:]
-OUT, ME = ARGS[0], int(ARGS[1])
+OUT, ME = os.path.abspath(ARGS[0]), int(ARGS[1])
 SIZE = int(ARGS[2]) if len(ARGS) > 2 else 512
-WHO = CAST[ME]
+WHO = casts.SETS.get(os.environ.get("CROWD"), CAST)[ME]
 S = math.sin
 
 
@@ -268,6 +270,57 @@ def kurta(me, material):
         me.add(tube("line", points, [0.0028] * len(points), line), bone="spine_03", only_high=True)
 
 
+def shirt(me, material):
+    """Ends at the hips, sleeves turned up to the middle of the forearm; tie and press card on it."""
+    z = me.size
+    sleeve = me.rest["lowerarm_l"].x + 0.09 * z
+    top, hem = me.rest["neck_01"].z - 0.008 * z, me.hips - 0.045 * z
+
+    def loose(q, n):
+        low = max(0.0, min(1.0, (me.rest["spine_03"].z - q.z) / (0.3 * z)))
+        return 0.012 * z * (0.45 + 0.9 * low) if abs(q.x) < me.wide else 0.011 * z
+    body = me.cut("shirt", "helper-tights", lambda c: c.z > hem - 0.08 * z and abs(c.x) < sleeve + 0.08 * z and c.z < top + 0.08 * z and (abs(c.x) < me.wide * 1.05 or c.z > me.waist),
+                  loose, 2, crumple(z, 0.0075 * z, ME),
+                  (level(hem, DOWN), level(top, UP), (Vector((sleeve, 0, 0)), Vector((1, 0, 0))), (Vector((-sleeve, 0, 0)), Vector((-1, 0, 0)))))
+    me.dress(body, material)
+    for obj in me.high:
+        if obj.name.startswith("legs"):
+            me.trim(obj, level(hem + 0.02 * z, UP))
+    if WHO.get("tie"):
+        spots = [front(body, 0, top - 0.02 * z - k * 0.035 * z) for k in range(9)]
+        spots = [q + Vector((0, -0.004, 0)) for q in spots if q]
+        me.add(tube("tie", spots, [0.011 * z] + [0.012 * z + 0.0016 * z * k for k in range(len(spots) - 2)] + [0.004 * z], p.plain("tie", WHO["tie"], 0.7), 1), bone="spine_03", only_high=True)
+
+
+def card(me):
+    """A blank press card on a ribbon."""
+    z = me.size
+    things = [o for o in me.high if o.name.split(".")[0] in ("vest", "shirt", "kurta")]
+    at = lambda x, h: min((q for q in (front(o, x, h) for o in things) if q), key=lambda q: q.y, default=None)
+    ribbon = p.plain("ribbon", (0.05, 0.16, 0.50), 0.8)
+    neck, low = me.rest["neck_01"].z, me.waist + 0.05 * z
+    for side in (-1, 1):
+        points = [at(side * 0.055 * z * (1 - k / 6), neck - 0.03 * z + (low + 0.05 * z - neck + 0.03 * z) * k / 6) for k in range(7)]
+        points = [q + Vector((0, -0.004, 0)) for q in points if q]
+        me.add(tube("ribbon", points, [0.005 * z] * len(points), ribbon, 1), bone="spine_02", only_high=True)
+    spot = at(0, low) + Vector((0, -0.012 * z, 0))
+    me.add(box("card", spot, (0.036 * z, 0.004 * z, 0.05 * z), p.plain("card", (0.86, 0.85, 0.80), 0.6)), bone="spine_02", share=1.5)
+    me.add(box("photo", spot + Vector((0, -0.005 * z, 0.012 * z)), (0.016 * z, 0.001, 0.018 * z), p.plain("photo", (0.10, 0.16, 0.26), 0.6)), bone="spine_02", only_high=True)
+
+
+def box(name, at, half, material, turn=None):
+    """Half lengths; `turn` is a rotation matrix."""
+    mesh = bpy.data.meshes.new(name)
+    form = bmesh.new()
+    bmesh.ops.create_cube(form, size=2)
+    form.to_mesh(mesh)
+    form.free()
+    mesh.materials.append(material)
+    obj = p.link(bpy.data.objects.new(name, mesh))
+    obj.matrix_world = Matrix.LocRotScale(Vector(at), turn, Vector(half))
+    return obj
+
+
 def front(obj, x, z, back=False):
     way = Vector((0, -1 if back else 1, 0))
     ok, place, _n, _k = obj.ray_cast(Vector((x, 0, z)) - way * 2, way)
@@ -464,6 +517,15 @@ def head(me):
             me.add(tube("side", [ring[0] if side > 0 else ring[7], Vector((side * 0.077 * z, eye.y + 0.08 * z, eye.z + 0.006))], [0.002 * z] * 2, frame, 1), bone="head", only_high=True)
     if WHO.get("cap"):
         cap(me)
+    if WHO.get("blind"):
+        blindfold(me)
+    if WHO.get("headset"):
+        black = p.plain("headset", (0.02, 0.02, 0.022), 0.5)
+        middle = Vector((0, me.eye.y + 0.085 * z, eye.z + 0.005 * z))
+        ring = [middle + Vector((math.cos(a) * 0.092 * z, 0, S(a) * 0.128 * z)) for a in [math.pi * k / 12 for k in range(13)]]
+        me.add(tube("band", ring, [0.008 * z] * 13, black, 1), bone="head", share=0.6)
+        for side in (-1, 1):
+            me.add(ball("ear", middle + Vector((side * 0.088 * z, 0, 0)), (0.022 * z, 0.038 * z, 0.042 * z), black), bone="head", share=0.4)
     if WHO.get("veil"):
         veil(me)
 
@@ -488,6 +550,49 @@ def skull(me, turn, h):
     way = Vector((S(turn), -math.cos(turn), 0))
     ok, place, _n, _k = me.body.ray_cast(middle + way * 0.4, -way)
     return middle, way, ((place - middle).length if ok else 0.08 * me.size)
+
+
+def blindfold(me):
+    """A folded cloth over both eyes, tied behind the head, its two ends flying."""
+    z = me.size
+    form = bmesh.new()
+    sides, rows = 30, []
+    for up, out in ((-0.026, 0.006), (-0.020, 0.0125), (0.0, 0.0145), (0.021, 0.0125), (0.028, 0.006)):
+        row = []
+        for k in range(sides):
+            turn = math.tau * k / sides
+            h = me.eye.z + (up - 0.002) * z + 0.012 * z * (1 + math.cos(turn)) * -0.5 + 0.010 * z
+            middle, way, far = skull(me, turn, h)
+            back = max(0.0, -math.cos(turn))
+            narrow = 1 - 0.45 * back
+            wave = 0.0022 * z * S(turn * 9 + up * 260)
+            spot = middle + way * (far + out * z + wave)
+            spot.z = me.eye.z + up * z * narrow + 0.006 * z * back
+            row.append(form.verts.new(spot))
+        rows.append(row)
+    for a, b in zip(rows, rows[1:]):
+        for k in range(sides):
+            form.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
+    middle, way, far = skull(me, math.pi, me.eye.z)
+    knot = middle + way * (far + 0.018 * z)
+    for side in (-1, 1):
+        strip = []
+        for k in range(5):
+            q = knot + Vector((side * (0.008 + 0.012 * k) * z, (0.01 + 0.032 * k) * z, (-0.018 * k - 0.004 * k * k) * z))
+            half = (0.008 + 0.004 * k) * z
+            strip.append((form.verts.new(q + Vector((0, 0, half))), form.verts.new(q - Vector((0, 0, half)))))
+        for (a, b), (c, d) in zip(strip, strip[1:]):
+            form.faces.new((a, b, d, c))
+    mesh = bpy.data.meshes.new("blindfold")
+    form.to_mesh(mesh)
+    form.free()
+    for face in mesh.polygons:
+        face.use_smooth = True
+    obj = p.link(bpy.data.objects.new("blindfold", mesh))
+    white = cloth("blindfold", (0.84, 0.82, 0.76))
+    me.add(obj, bone="head", share=1.6)
+    me.dress(obj, white)
+    me.add(ball("knot", knot, (0.017 * z, 0.014 * z, 0.015 * z), white), bone="head", share=0.3)
 
 
 def cap(me):
@@ -616,6 +721,8 @@ def hand_line(me, s="r"):
 def carried(me):
     z = me.size
     arms = WHO["how"]["arms"]
+    if arms in ("plate", "phone", "mic", "boom", "tv", "photo"):
+        tools(me, arms)
     if arms not in ("stick", "flag"):
         return
     way, at = hand_line(me)
@@ -658,6 +765,97 @@ def carried(me):
             me.add(tube("spoke", [middle + off - q, middle + off + q], [0.003 * z] * 2, blue, 1), bone="hand_r", only_high=True)
 
 
+def hand_axes(me, s):
+    """Across the closed hand to the thumb, along the fingers, and out of the palm."""
+    way, _ = hand_line(me, s)
+    fingers = (me.rest[f"middle_01_{s}"] - me.rest[f"hand_{s}"]).normalized()
+    palm = fingers.cross(way).normalized()
+    palm = palm if (palm.x > 0) == (s == "r") else -palm
+    return way, (fingers - way * fingers.dot(way)).normalized(), palm
+
+
+def tools(me, arms):
+    """What the fans and the press carry. Only soft colours of plastic and steel, no name on anything."""
+    z = me.size
+    how = WHO["how"]
+    axes = {s: hand_axes(me, s) for s in "lr"}
+    how["axes"] = {s: axes[s][:2] for s in "lr"}
+    steel, black = p.plain("steel", (0.70, 0.72, 0.75), 0.4), p.plain("black", (0.022, 0.022, 0.026), 0.6)
+    way, at = hand_line(me)
+    if arms == "plate":
+        left, spot = hand_line(me, "l")
+        _w, fingers, palm = axes["l"]
+        # The left hand holds the rim, the flat side looks out of the palm.
+        middle = spot + fingers * 0.155 * z
+        turn = Matrix((left, fingers, palm)).transposed()
+        for name, out, wide, thick in (("plate", 0.0, 0.150, 0.007), ("rim", 0.007, 0.153, 0.004)):
+            mesh = bpy.data.meshes.new(name)
+            form = bmesh.new()
+            if name == "plate":
+                bmesh.ops.create_cone(form, cap_ends=True, segments=18, radius1=wide * z, radius2=wide * 0.93 * z, depth=thick * 2 * z)
+            else:
+                bmesh.ops.create_circle(form, cap_ends=False, segments=36, radius=wide * z)
+                ring = [v.co.copy() for v in form.verts]
+                form.clear()
+                verts = [(form.verts.new(q), form.verts.new(q * 0.86)) for q in ring]
+                for k in range(len(verts)):
+                    a, b = verts[k], verts[(k + 1) % len(verts)]
+                    form.faces.new((a[0], b[0], b[1], a[1]))
+            form.to_mesh(mesh)
+            form.free()
+            mesh.materials.append(steel if name == "plate" else p.plain("rim", (0.92, 0.93, 0.95), 0.3))
+            obj = p.link(bpy.data.objects.new(name, mesh))
+            for face in (1, -1) if name == "rim" else (1,):
+                one = obj if face == 1 else p.link(obj.copy())
+                if face == -1:
+                    one.data = obj.data.copy()
+                one.matrix_world = Matrix.LocRotScale(middle + palm * out * z * face * 1.1, turn, None)
+                me.add(one, bone="hand_l", only_high=name == "rim", share=1.0)
+        me.add(tube("spoon", [at + way * t * z for t in (-0.05, 0.06, 0.15)], [0.006 * z, 0.005 * z, 0.006 * z], steel, 0), bone="hand_r", share=1.0)
+        me.add(ball("bowl", at + way * 0.175 * z, (0.024 * z, 0.024 * z, 0.024 * z), steel), bone="hand_r", share=0.6)
+    elif arms == "phone":
+        _w, fingers, palm = axes["r"]
+        turn = Matrix((palm, fingers, way)).transposed()
+        middle = at + way * 0.055 * z + fingers * 0.02 * z
+        me.add(box("phone", middle, (0.007 * z, 0.043 * z, 0.088 * z), black, turn), bone="hand_r", share=1.5)
+        light = p.plain("screen", (0.45, 0.75, 1.0), 0.4)
+        for side in (1, -1):
+            me.add(box("screen", middle + palm * 0.0075 * z * side, (0.0008, 0.038 * z, 0.080 * z), light, turn), bone="hand_r", only_high=True)
+    elif arms == "mic":
+        foam = p.plain("foam", WHO["foam"], 0.95)
+        me.add(tube("mic", [at + way * t * z for t in (-0.09, 0.0, 0.10)], [0.012 * z, 0.014 * z, 0.017 * z], black, 1), bone="hand_r", share=1.2)
+        turn = Matrix((axes["r"][1], axes["r"][2], way)).transposed()
+        me.add(box("mic box", at + way * 0.105 * z, (0.034 * z, 0.034 * z, 0.026 * z), p.plain("mic box", (0.90, 0.90, 0.88), 0.7), turn), bone="hand_r", share=0.8)
+        me.add(ball("foam", at + way * 0.165 * z, (0.040 * z, 0.040 * z, 0.046 * z), foam), bone="hand_r", share=0.8)
+    elif arms == "boom":
+        how.update(grip=way, at=at)
+        how["grip_l"], how["at_l"] = hand_line(me, "l")
+        me.add(tube("pole", [at + way * t * z for t in (-0.45, 0.4, 1.12)], [0.012 * z, 0.011 * z, 0.009 * z], black, 0), bone="hand_r", share=3.0)
+        fur = p.plain("fur", (0.34, 0.33, 0.32), 1.0)
+        points = [at + way * (1.08 + 0.05 * k) * z for k in range(8)]
+        me.add(tube("fur", points, [(0.030 + 0.034 * S(math.pi * min(1, (k + 0.6) / 7.6))) * z + 0.004 * z * (k % 2) for k in range(8)], fur, 2), bone="hand_r", share=0.9)
+    elif arms == "tv":
+        shoulder = me.rest["upperarm_r"]
+        middle = Vector((shoulder.x * 0.78, shoulder.y - 0.10 * z, shoulder.z + 0.185 * z))
+        how["lens"] = middle + Vector((-0.045, -0.20, -0.06)) * z
+        grey = p.plain("camera", (0.075, 0.08, 0.09), 0.5)
+        me.add(box("camera", middle, (0.052 * z, 0.19 * z, 0.078 * z), grey), bone="spine_03", share=1.2)
+        me.add(box("camera back", middle + Vector((0, 0.235, -0.005)) * z, (0.048 * z, 0.05 * z, 0.062 * z), black), bone="spine_03", share=0.8)
+        me.add(tube("lens", [middle + Vector((0, y, 0)) * z for y in (-0.18, -0.25, -0.26, -0.33)], [0.040 * z, 0.040 * z, 0.052 * z, 0.056 * z], black, 1), bone="spine_03", share=1.2)
+        me.add(ball("glass", middle + Vector((0, -0.325, 0)) * z, (0.046 * z, 0.012 * z, 0.046 * z), p.plain("glass", (0.10, 0.22, 0.42), 0.2)), bone="spine_03", share=0.6)
+        me.add(tube("handle", [middle + Vector((0, y, h)) * z for y, h in ((0.12, 0.07), (0.10, 0.125), (-0.10, 0.125), (-0.13, 0.07))], [0.012 * z] * 4, black, 1), bone="spine_03", share=1.0)
+        me.add(ball("lamp", middle + Vector((-0.035, -0.17, 0.095)) * z, (0.014 * z,) * 3, p.plain("lamp", (0.95, 0.04, 0.03))), bone="spine_03", share=0.3)
+        me.add(box("light", middle + Vector((0, -0.15, 0.15)) * z, (0.045 * z, 0.018 * z, 0.032 * z), p.plain("light", (0.95, 0.95, 0.88))), bone="spine_03", share=0.6)
+    elif arms == "photo":
+        face = front(me.body, 0, me.eye.z).y
+        middle = Vector((0, face - 0.055 * z, me.eye.z - 0.008 * z))
+        how["lens"] = middle
+        me.add(box("camera", middle, (0.068 * z, 0.030 * z, 0.045 * z), black), bone="head", share=1.0)
+        me.add(box("flash", middle + Vector((0, 0, 0.068)) * z, (0.030 * z, 0.026 * z, 0.026 * z), p.plain("flash", (0.92, 0.92, 0.90))), bone="head", share=0.8)
+        me.add(tube("lens", [middle + Vector((0, y, -0.004)) * z for y in (-0.02, -0.10, -0.105, -0.15)], [0.036 * z, 0.036 * z, 0.043 * z, 0.045 * z], black, 1), bone="head", share=1.2)
+        me.add(ball("glass", middle + Vector((0, -0.147, -0.004)) * z, (0.037 * z, 0.010 * z, 0.037 * z), p.plain("glass", (0.12, 0.24, 0.45), 0.2)), bone="head", share=0.6)
+
+
 def curl_hands(me):
     """Closes the hands a little; fists around a stick. Done once, the fingers do not move later."""
     who = p.Person.__new__(p.Person)
@@ -666,8 +864,9 @@ def curl_hands(me):
     who.clear()
     arms = WHO["how"]["arms"]
     for side, flip in (("l", 1), ("r", -1)):
-        hold = (arms == "stick" and side == "r") or arms == "flag"
-        curl = (0.5, 1.15, 1.2, 1.2, 1.2) if hold else ((0.05, 0.05, 0.05, 0.08, 0.1) if arms == "cheer" and side == "r" else (0.25, 0.45, 0.55, 0.6, 0.65))
+        hold = (arms in ("stick", "plate", "phone", "mic") and side == "r") or arms in ("flag", "boom")
+        opened = (arms == "cheer" and side == "r") or arms == "both"
+        curl = (0.5, 1.15, 1.2, 1.2, 1.2) if hold else ((0.05, 0.05, 0.05, 0.08, 0.1) if opened else (0.25, 0.45, 0.55, 0.6, 0.65))
         fingers = (who.rest[f"middle_01_{side}"].translation - who.rest[f"hand_{side}"].translation).normalized()
         across = who.rest[f"index_01_{side}"].translation - who.rest[f"pinky_01_{side}"].translation
         palm = fingers.cross(across).normalized() * flip
@@ -701,9 +900,11 @@ def build():
     if WHO["wear"] == "sari":
         sari(me, white, cloth("border", WHO["border"]))
     else:
-        legs(me, white, WHO["legs"])
+        legs(me, cloth("trousers", WHO["pants"]) if "pants" in WHO else white, WHO["legs"])
         if WHO["wear"] == "kurta":
             kurta(me, white)
+        elif WHO["wear"] == "shirt":
+            shirt(me, white)
         else:
             belt = me.cut("belt", "helper-tights", lambda c: me.hips - 0.05 * z < c.z < me.waist + 0.08 * z and abs(c.x) < me.wide * 1.2, 0.024 * z, 2, crumple(z, 0.012 * z, 8), (level(me.hips + 0.03 * z, DOWN), level(me.waist + 0.012 * z, UP)))
             me.dress(belt, white)
@@ -715,17 +916,23 @@ def build():
                           and not (c.y < -0.02 and abs(c.x) < 0.02 * z + 0.05 * max(0.0, c.z - me.rest["spine_03"].z)), 0.034 * z, 2, crumple(z, 0.006 * z, 6), (level(low, DOWN), level(me.rest["neck_01"].z - 0.022 * z, UP),
                           (Vector((me.wide * 1.02, 0, 0)), Vector((1, 0, 0))), (Vector((-me.wide * 1.02, 0, 0)), Vector((-1, 0, 0)))))
             me.dress(vest, cloth("vest", WHO["vest"]))
+    if WHO.get("card"):
+        card(me)
     # Skin that can be seen. What cloth covers is left out.
     knee = me.knee - 0.12 * z if WHO.get("legs") == "dhoti" else (me.knee if WHO["wear"] == "sari" else me.rest["foot_l"].z + 0.09 * z)
     wrist = me.rest["hand_l"].x - 0.07 * z
     elbow = me.wide + 0.10 * z
     neck = me.rest["neck_01"].z - 0.05 * z
+    elbow = me.rest["lowerarm_l"].x + 0.06 * z if WHO["wear"] == "shirt" else elbow
     arm = lambda c: abs(c.x) > (wrist if WHO["wear"] == "kurta" else elbow) and c.z > me.knee + 0.1
     trunk = lambda c: (WHO["wear"] == "bare" and c.z > me.waist - 0.03 * z) or (WHO["wear"] == "sari" and me.waist - 0.05 * z < c.z)
     chin = me.rest["head"].z - 0.01 * z
     skin = me.body.data.materials[0]
     for name, keep, share in (("face", lambda c: c.z > chin - 0.022 * z, 1.0), ("skin", lambda c: c.z <= chin + 0.006 * z and (c.z > neck or arm(c) or trunk(c)), 1.0), ("feet", lambda c: c.z < knee, 1.0)):
-        me.cut(name, "body", keep, 0.0)
+        shoes = name == "feet" and WHO.get("shoes")
+        me.cut(name, "body", keep, 0.007 * z if shoes else 0.0)
+        if shoes:
+            me.dress(me.high[-1], p.plain("shoes", shoes, 0.6))
         me.high[-1]["share"] = me.low[-1]["share"] = share
         me.high[-1]["part"] = me.low[-1]["part"] = name
         if name == "skin":
@@ -746,7 +953,9 @@ def build():
 
 #: Triangles of a person: the head gets most, it is what one looks at.
 BUDGET = {"face": 640, "skin": 300, "feet": 200, "hair": 90, "kurta": 330, "kurta tail": 190, "legs": 300, "blouse": 130, "skirt": 330,
-          "pallu": 190, "shawl": 210, "vest": 140, "cap": 130, "veil": 200, "belt": 60, "bun": 40, "beard": 70, "moustache": 24, "fall": 40, "stick": 22, "pole": 20, "flag": 96}
+          "pallu": 190, "shawl": 210, "vest": 140, "cap": 130, "veil": 200, "belt": 60, "bun": 40, "beard": 70, "moustache": 24, "fall": 40, "stick": 22, "pole": 20, "flag": 96,
+          "shirt": 330, "blindfold": 170, "knot": 24, "card": 12, "band": 60, "ear": 40, "plate": 72, "spoon": 16, "bowl": 40, "phone": 12, "mic": 40, "foam": 70, "fur": 90, "camera": 12,
+          "camera back": 12, "lens": 60, "glass": 30, "handle": 40, "lamp": 16, "light": 12, "flash": 12}
 
 
 def small(me):
@@ -768,7 +977,7 @@ def small(me):
             with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj]):
                 bpy.ops.object.modifier_apply(modifier="small")
         mark = obj.data.attributes.new("kind", "INT", "FACE")
-        kind = {"face": 1, "beard": 1}.get(name, {"flag": 2, "stick": 6, "pole": 6, "skirt": 3, "kurta tail": 3, "fall": 3, "legs": 4, "veil": 5}.get(name, 0))
+        kind = {"face": 1, "beard": 1, "blindfold": 1}.get(name, {"flag": 2, "stick": 6, "pole": 6, "skirt": 3, "kurta tail": 3, "fall": 3, "legs": 4, "veil": 5}.get(name, 0))
         for item in mark.data:
             item.value = kind
         print("PART", ME, name, have, "->", len(obj.data.polygons))
@@ -917,6 +1126,15 @@ def write(me, low):
 
 
 random.seed(ME)
+if WHO.get("dog"):
+    import dog  # noqa: E402
+    BUDGET.update({"dog": 1000, "ear": 50, "collar": 60, "mic": 24, "mic box": 12, "foam": 70})
+    animal = dog.build(sys.modules[__name__], WHO)
+    low_one = small(animal)
+    paint(animal, low_one)
+    dog.write(animal, low_one, os.path.join(OUT, f"{ME}.npz"), gait.FRAMES, len(BONES))
+    print("READY", ME)
+    sys.exit()
 marcher = build()
 low_one = small(marcher)
 paint(marcher, low_one)

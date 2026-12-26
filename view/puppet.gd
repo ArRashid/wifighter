@@ -67,7 +67,7 @@ func _wanted_pose(sim: FightSim, i: int, clock: float) -> Array:
 			return Poses.CROUCH
 		FighterState.Act.AIR:
 			return Poses.JUMP
-		FighterState.Act.BLOCK:
+		FighterState.Act.BLOCK, FighterState.Act.GUARD:
 			return Poses.BLOCK_LOW if sim.is_low(i) else Poses.BLOCK
 		FighterState.Act.HIT:
 			return Poses.HURT
@@ -136,7 +136,7 @@ func _show_extras(sim: FightSim, i: int, clock: float) -> void:
 	_stars.rotation.y = clock * 5.0
 	if _plane != null:
 		_plane.visible = sim.is_away(i)
-	_aura.visible = fighter.with_power == 1 or (in_move and fighter.move == Move.Id.SUPER)
+	_aura.visible = fighter.with_power == 1 or (in_move and Move.is_super(fighter.move))
 	_aura.scale = Vector3(0.55, 1.12, 0.55) * (1.0 + sin(clock * 24.0) * 0.05)
 
 

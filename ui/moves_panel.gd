@@ -6,13 +6,17 @@ const KEYS: Dictionary[int, String] = {
 	Move.Id.SPECIAL: "Special",
 	Move.Id.SPECIAL_FORWARD: "Forward + Special",
 	Move.Id.SPECIAL_DOWN: "Down + Special",
-	Move.Id.SUPER: "Super (full power)",
+	Move.Id.SPECIAL_BACK: "Back + Special",
+	Move.Id.SPECIAL_CROWD: "Back + Special, Hate full",
+	Move.Id.SUPER: "Super",
 }
 const NOTES: Dictionary[StringName, Dictionary] = {
 	Fighters.MODI: {
 		Move.Id.SPECIAL: "Throws a wave of sound across the studio.",
 		Move.Id.SPECIAL_FORWARD: "Runs in and hugs. Cannot be blocked.",
-		Move.Id.SPECIAL_DOWN: "Takes a hit without stopping, then strikes.",
+		Move.Id.SPECIAL_DOWN: "Takes blows without stopping, then strikes.",
+		Move.Id.SPECIAL_BACK: "Reporters and flashing cameras hold the opponent.",
+		Move.Id.SPECIAL_CROWD: "A blindfolded fan crowd storms the studio.",
 		Move.Id.SUPER: "The plane lands on the opponent. Watch the red mark.",
 	},
 	Fighters.GANDHI: {
@@ -22,7 +26,7 @@ const NOTES: Dictionary[StringName, Dictionary] = {
 		Move.Id.SUPER: "The whole march runs over the opponent.",
 	},
 	Fighters.RAHUL: {
-		Move.Id.SPECIAL: "Throws a potato. With power it turns to gold.",
+		Move.Id.SPECIAL: "Throws a potato that turns to gold.",
 		Move.Id.SPECIAL_FORWARD: "Runs across the studio, shoulder first.",
 		Move.Id.SPECIAL_DOWN: "Shoots up. Best against jumps.",
 		Move.Id.SUPER: "Potatoes go in, gold comes out. Fast.",
@@ -30,16 +34,39 @@ const NOTES: Dictionary[StringName, Dictionary] = {
 	Fighters.KEJRIWAL: {
 		Move.Id.SPECIAL: "A slow cloud of cough fills the way.",
 		Move.Id.SPECIAL_FORWARD: "Long, low sweep with the broom.",
-		Move.Id.SPECIAL_DOWN: "Sits down, takes three hits, then jumps up.",
+		Move.Id.SPECIAL_DOWN: "Sits down, takes five hits, then jumps up.",
 		Move.Id.SUPER: "Free electricity for the opponent.",
+	},
+	Fighters.MAMATA: {
+		Move.Id.SPECIAL: "Kicks a football across the studio.",
+		Move.Id.SPECIAL_FORWARD: "Rides in on her scooter.",
+		Move.Id.SPECIAL_DOWN: "Her hand stops a hit, then pushes.",
+		Move.Id.SUPER: "The game is on: a giant football.",
 	},
 }
 const BASICS: Array[Array] = [
-	["Block", "Hold back. Low attacks: hold down and back."],
-	["Combo", "Punch, Punch, Kick, Special, Super."],
+	["Block", "Hold Block: stops everything but a grab. Press it just before the hit: perfect block, you hit back first."],
+	["Combo", "Punch, Punch, Kick, Kick, Special, Super."],
+	["Air combo", "Punch, Punch, Punch, hold up, Punch, Kick."],
+	["Dash", "Dash button, or push the stick twice. Then Punch, Kick or jump."],
 	["Grab", "Beats blocking. Press Grab to break free."],
-	["Stronger special", "Hold Special. Costs one part of the power bar."],
+	["Small bars", "Each opens one power. Full: ready. After use it turns grey and the power is locked until it is full again."],
+	["Super", "Opens when all three bars are full or grey. It empties all of them."],
 ]
+## What fills a bar.
+const FILLS: Dictionary[PowerBar.Source, String] = {
+	PowerBar.Source.HIT: "land hits",
+	PowerBar.Source.HURT: "get attacked again and again",
+	PowerBar.Source.PRESSURE: "attack without a pause",
+	PowerBar.Source.BLOCK: "block",
+	PowerBar.Source.PUNISH: "hit back right after a block",
+	PowerBar.Source.RUN: "run and dash forward",
+	PowerBar.Source.COMBO: "land combos",
+	PowerBar.Source.TIME: "wait, it fills by itself",
+	PowerBar.Source.LOW: "land kicks and low hits",
+	PowerBar.Source.KICK: "land kicks",
+	PowerBar.Source.CHARGE: "dash and attack",
+}
 
 var _list: GridContainer = GridContainer.new()
 
@@ -69,7 +96,13 @@ func _show_tab(at: int) -> void:
 		return
 	var id: StringName = Fighters.ALL[at]
 	for move: int in KEYS:
-		_add_line(Fighters.get_def(id).moves[move].title, KEYS[move], NOTES[id][move])
+		if not Fighters.get_def(id).moves.has(move):
+			continue
+		var note: String = NOTES[id][move]
+		var bar: int = Fighters.get_def(id).bar_of(move)
+		if bar >= 0:
+			note += " %s bar: %s." % [Fighters.get_def(id).bars[bar].title, FILLS[Fighters.get_def(id).bars[bar].source]]
+		_add_line(Fighters.get_def(id).moves[move].title, KEYS[move], note)
 
 
 func _add_line(title: String, keys: String, note: String) -> void:

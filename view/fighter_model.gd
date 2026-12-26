@@ -8,13 +8,23 @@ extends Node3D
 ## A new fighter needs assets/characters/<id>.glb, prepared as view/fighter_import.gd tells.
 ## Without it the stand-in is shown, and without that the old Puppet.
 
-const LUNGES: Array[Move.Id] = [Move.Id.PUNCH, Move.Id.PUNCH_2, Move.Id.KICK, Move.Id.LOW_PUNCH, Move.Id.LOW_KICK, Move.Id.AIR_PUNCH, Move.Id.AIR_KICK]
+const LUNGES: Array[Move.Id] = [Move.Id.PUNCH, Move.Id.PUNCH_2, Move.Id.KICK, Move.Id.LOW_PUNCH, Move.Id.LOW_KICK, Move.Id.AIR_PUNCH, Move.Id.AIR_KICK,
+	Move.Id.PUNCH_3, Move.Id.KICK_2, Move.Id.DASH_PUNCH, Move.Id.DASH_KICK]
 const FOLDER: String = "res://assets/characters/%s.glb"
 ## Turned a little to the camera, so that the face can be seen; blows go straight ahead.
 const YAW: float = 74.0
 const YAW_MOVE: float = 86.0
 ## Two who hold each other face each other exactly.
 const YAW_HOLD: float = 90.0
+## Upward speed of somebody who was launched, not only knocked down; speed along the floor after a spinning kick
+## and after a flying one.
+const LAUNCHED: int = 140
+const WHIRLED: int = 82
+const SHOT_AWAY: int = 88
+## Frame of `fall_out` that is reached when the world moves on after a knock-out; see tools/blender/moves/running.py.
+const STRUCK: float = 12.0
+## Common clips that leave the floor: first and last frame. Those of single fighters are in FighterLooks.FLOORS.
+const LEAPS: Dictionary[StringName, Vector2] = {&"flying_kick": Vector2(4, 23), &"flying_kick_gandhi": Vector2(4, 23)}
 ## Bones with these words in their names swing by themselves.
 const SWINGING: Array[String] = ["cloth", "hair", "beard", "kurta", "skirt", "shawl", "scarf", "dhoti", "tail", "swing"]
 ## These follow the hips a little later when one move turns into another.
@@ -161,8 +171,8 @@ func show_state(sim: FightSim, i: int, clock: float, delta: float) -> void:
 	_add_life(sim, i, clock, delta)
 	_blow_cloth(delta)
 	_face.show_state(sim, i, clip.name, clip_time, delta)
-	var power: bool = fighter.with_power == 1 or (fighter.act == FighterState.Act.MOVE and fighter.move == Move.Id.SUPER)
-	_show_power(power)
+	var power: bool = fighter.with_power == 1 or (fighter.act == FighterState.Act.MOVE and Move.is_super(fighter.move))
+	_show_light(FighterPaint.glow() if power else null)
 	props.show_state(sim, i, clip, clip_time, clock, delta)
 	_second_hand()
 
@@ -201,6 +211,10 @@ func _choose(sim: FightSim, i: int) -> void:
 	_want_kick = 0.0
 	_want_part = 1.0
 	_choose_act(sim, i, fighter, idle, time, phase_time)
+	if LEAPS.has(_want.name):
+		var leap: Vector2 = LEAPS[_want.name]
+		if _want_time * FighterClips.RATE >= leap.x and _want_time * FighterClips.RATE <= leap.y:
+			_want_floor = Floor.AIR
 	if FighterLooks.FLOORS.has(_want.name):
 		var span: Array = FighterLooks.FLOORS[_want.name]
 		if _want_time * FighterClips.RATE >= span[0] and _want_time * FighterClips.RATE <= span[1]:
@@ -231,11 +245,15 @@ func _choose_act(sim: FightSim, i: int, fighter: FighterState, idle: StringName,
 			_choose_walk(sim, i, time)
 		FighterState.Act.CROUCH:
 			_wish(&"crouch", time, 7.0)
+		FighterState.Act.DASH:
+			_wish(&"dash_forward" if signi(fighter.vx) == fighter.face else &"dash_back", minf(time, FightSim.DASH_TICKS / FighterClips.RATE), 3.0)
+			# Exactly along the way he goes, like in a walk.
+			_want_yaw = YAW_HOLD
 		FighterState.Act.JUMP_START:
-			_wish(&"jump_start", 0.0, 3.0)
+			_wish(&"chase_start" if _chases(fighter) else &"jump_start", 0.0, 3.0)
 			_want_time = _want.length * minf(1.0, fighter.tick / float(FightSim.JUMP_START_TICKS + 1))
 		FighterState.Act.AIR:
-			_wish(&"jump", 0.0, 4.0)
+			_wish(&"chase" if _chases(fighter) else &"jump", 0.0, 4.0)
 			_want_time = _want.length * clampf(0.5 - fighter.vy / (2.0 * FightSim.JUMP_SPEED), 0.0, 1.0)
 			_want_floor = Floor.AIR
 		FighterState.Act.MOVE:
@@ -250,13 +268,15 @@ func _choose_act(sim: FightSim, i: int, fighter: FighterState, idle: StringName,
 				_wish(&"block_hit", 0.0, 2.0)
 				_want_time = _after_peak(fighter.tick, fighter.stun)
 			_want_yaw = YAW_MOVE
+		FighterState.Act.GUARD:
+			# The arms stay up as long as the button is held.
+			_wish(&"block_hit", 0.0, 4.0)
+			_want_time = _after_peak(6.0, 20)
+			_want_yaw = YAW_MOVE
 		FighterState.Act.HIT:
 			_choose_hit(sim, i)
 		FighterState.Act.FALL:
-			_wish(&"fall", 0.0, 5.0)
-			# Hit again in the air: it is on its back already.
-			var start: float = 0.45 if fighter.juggle > 1 else 0.07
-			_want_time = _want.length * lerpf(start, 1.0, minf(1.0, (fighter.tick + _creep(sim)) / float(fighter.tick + _ticks_to_floor(fighter))))
+			_choose_fall(sim, fighter)
 			_want_floor = Floor.BODY
 			_want_look = 0.0
 			_want_yaw = YAW_MOVE
@@ -307,6 +327,36 @@ func _choose_act(sim: FightSim, i: int, fighter: FighterState, idle: StringName,
 			_wish(idle, time)
 
 
+## He jumps after somebody he has launched: the sim keeps the move he jumped out of.
+static func _chases(fighter: FighterState) -> bool:
+	return fighter.move == Move.Id.PUNCH_3 and fighter.contact == 1
+
+
+## How he flies follows from how he was sent off: the speeds are in the state, and gravity tells what they were at first.
+func _choose_fall(sim: FightSim, fighter: FighterState) -> void:
+	var rising: int = fighter.vy + FightSim.GRAVITY * fighter.tick
+	var tick: float = fighter.tick + _creep(sim)
+	var ticks: float = fighter.tick + _ticks_to_floor(fighter)
+	if fighter.health <= 0 and sim.phase != FightSim.Phase.FINISH:
+		# The world stands still for the last blow; the body bends on slowly until it moves again.
+		_wish(&"fall_out", 0.0, 5.0)
+		var still: float = 1.0 - minf(1.0, sim.freeze / float(FightSim.KNOCK_OUT_STOP)) if fighter.tick == 0 else 1.0
+		if _want.name.begins_with("fall_out"):
+			_want_time = lerpf(1.5, STRUCK, 1.0 - (1.0 - still) * (1.0 - still)) / FighterClips.RATE
+			_want_time = lerpf(_want_time, _want.length, minf(1.0, fighter.tick / ticks))
+			return
+	if fighter.juggle > 1:
+		# Hit again in the air: he is on his back already.
+		_wish(&"fall_again", 0.0, 7.0)
+	elif rising >= LAUNCHED:
+		_wish(&"launch", 0.0, 4.0)
+	elif absi(fighter.vx) >= WHIRLED:
+		_wish(&"fall_fold" if absi(fighter.vx) >= SHOT_AWAY else &"fall_spin", 0.0, 4.0)
+	else:
+		_wish(&"fall", 0.0, 5.0)
+	_want_time = _want.length * lerpf(0.07, 1.0, minf(1.0, tick / ticks))
+
+
 ## Nobody touched him: he simply tips over, slower than after a blow.
 func _topple(ticks: float) -> void:
 	const SLOW: float = 0.6
@@ -352,14 +402,14 @@ func _choose_move(sim: FightSim, i: int, idle: StringName) -> void:
 	if fighter.y > 0:
 		_want_floor = Floor.AIR
 	var name: StringName = clip_of(id, fighter.move)
-	if move.counter_to > 0:
+	if move.counter_to > 0 and move.active == 0:
 		# It has no blow, it only turns until somebody walks into it.
 		if tick <= move.startup:
 			_wish(name, tick / FighterClips.RATE, 5.0)
 		else:
 			_wish(idle, (tick - move.startup) / FighterClips.RATE, 8.0)
 		return
-	if fighter.move == Move.Id.SUPER:
+	if Move.is_super(fighter.move):
 		# The world stands still at the start of a Super; its wind-up fills that time.
 		var stop: float = FightSim.SUPER_STOP
 		tick = FighterLooks.super_tick(sim, i)
@@ -368,7 +418,7 @@ func _choose_move(sim: FightSim, i: int, idle: StringName) -> void:
 		last += stop
 	if sim.freeze > 0 and fighter.contact != 0 and tick >= first_hit and move.shot == Move.Shot.NONE:
 		# The world stands still for a hit, the body still leans into it.
-		tick += _creep(sim)
+		tick += _creep(sim) if sim.fighters[1 - i].health > 0 else _slow_push(sim)
 	if move.landing:
 		if fighter.tick < FightSim.LANDING_LOCK:
 			_wish(&"landing_up", 0.0, 5.0)
@@ -384,6 +434,13 @@ func _choose_move(sim: FightSim, i: int, idle: StringName) -> void:
 		_wish(FighterLooks.STOPPED[name], 0.0, 5.0)
 		_want_time = _want.length * clampf((tick - first_hit) / (last - first_hit), 0.0, 1.0)
 		return
+	if move.counter_to > 0 and tick >= last - 6.0 and _has_caught(sim, i):
+		# She caught a blow, and the rules are nearly at the end of the move at once: the blow is shown while the world stands still.
+		_wish(name, 0.0, 3.0)
+		var still: float = clampf(1.0 - sim.freeze / float(FightSim.HIT_STOP + 6), 0.0, 1.0)
+		var after: float = lerpf(_want.hold, _want.length, 0.25)
+		_want_time = lerpf(_want.hit, after, still) if sim.freeze > 0 else lerpf(after, _want.length, clampf((tick - last + 6.0) / 6.0, 0.0, 1.0))
+		return
 	# What is left of the pose before runs out well before the hit: longer in a slow move, so that no hand jumps.
 	_wish(name, 0.0, clampf((move.startup + 1) * 0.6, 4.0, 8.0))
 	var ramp: float = 0.0
@@ -394,6 +451,12 @@ func _choose_move(sim: FightSim, i: int, idle: StringName) -> void:
 	_want_time = FighterClips.attack_time(_want, tick, first_hit, last_hit, last, ramp, before)
 	if _want.kick > 0.0:
 		_want_kick = smoothstep(first_hit * 0.35, first_hit, tick) * (1.0 - smoothstep(last_hit + 1.0, lerpf(last_hit, last, 0.7), tick))
+
+
+## The other ran into a move that catches, and has just begun to suffer from it; see FightSim._catch.
+func _has_caught(sim: FightSim, i: int) -> bool:
+	var other: FighterState = sim.fighters[1 - i]
+	return (other.act == FighterState.Act.HIT and other.stun == FighterProps.CAUGHT_STUN or other.act == FighterState.Act.FALL) and other.tick <= 8
 
 
 ## Clip of a move. Public, so that tests can go through all of them.
@@ -407,6 +470,10 @@ static func clip_of(fighter: StringName, move: int) -> StringName:
 		Move.Id.AIR_PUNCH: return &"air_punch"
 		Move.Id.AIR_KICK: return &"air_kick"
 		Move.Id.GRAB: return &"grab"
+		Move.Id.PUNCH_3: return &"uppercut"
+		Move.Id.KICK_2: return &"spin_kick"
+		Move.Id.DASH_PUNCH: return &"dash_punch"
+		Move.Id.DASH_KICK: return &"flying_kick"
 	return FighterLooks.of(fighter)["moves"].get(move, &"idle")
 
 
@@ -433,6 +500,12 @@ func _choose_hit(sim: FightSim, i: int) -> void:
 			name = &"hit_body"
 		Move.Id.LOW_KICK:
 			name = &"hit_low"
+		Move.Id.DASH_PUNCH:
+			# In the face and with the whole run behind it.
+			name = &"hit_spin"
+	if name == &"hit_heavy":
+		# He folds over it, the head with him.
+		_want_look = 0.3 * smoothstep(6.0, 16.0, float(fighter.tick))
 	_wish(name, 0.0, 2.0)
 	_want_time = _after_peak(fighter.tick + _creep(sim), mini(fighter.stun, SWAY))
 
@@ -461,6 +534,11 @@ func _after_peak(tick: float, stun: int) -> float:
 ## Part of the next tick that passes while everything stands still for a hit.
 func _creep(sim: FightSim) -> float:
 	return 0.9 * (1.0 - minf(1.0, sim.freeze / float(FightSim.HIT_STOP + 4))) if sim.freeze > 0 and sim.freeze <= FightSim.HIT_STOP + 6 else 0.0
+
+
+## The same for the long standstill of a knock-out: he leans into his last blow all the time.
+func _slow_push(sim: FightSim) -> float:
+	return 0.95 * (1.0 - minf(1.0, sim.freeze / float(FightSim.KNOCK_OUT_STOP)))
 
 
 ## Has just let go of the other, who began to fly in the same tick.
@@ -593,7 +671,7 @@ func _land(sim: FightSim, fighter: FighterState, delta: float) -> void:
 	if _landed >= LANDING_TICKS:
 		return
 	# The wind-up of a Super goes on while the world stands still, so the landing before it ends as well.
-	if sim.freeze == 0 or (fighter.act == FighterState.Act.MOVE and fighter.move == Move.Id.SUPER and fighter.tick <= 1):
+	if sim.freeze == 0 or (fighter.act == FighterState.Act.MOVE and Move.is_super(fighter.move) and fighter.tick <= 1):
 		_landed += delta * FighterClips.RATE
 	var part: float = sin(PI * pow(clampf(_landed / LANDING_TICKS, 0.0, 1.0), 0.62))
 	if fighter.act == FighterState.Act.MOVE:
@@ -1172,9 +1250,9 @@ func _measure_stride(walk: FighterClip) -> float:
 	return maxf(0.3, ways[ways.size() / 2] * STEPS / skeleton.motion_scale)
 
 
-func _show_power(on: bool) -> void:
+func _show_light(light: ShaderMaterial) -> void:
 	for mesh: MeshInstance3D in _meshes:
-		mesh.material_overlay = FighterPaint.glow() if on else null
+		mesh.material_overlay = light
 
 
 ## Cloth and hair: every chain of bones with a name of SWINGING.
