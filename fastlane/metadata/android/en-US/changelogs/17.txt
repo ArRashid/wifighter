@@ -1,0 +1,4 @@
+- A power always comes with its words
+- The fighters talk more in the fight
+
+Friend battles work with 1.5.1 and 1.5.2.

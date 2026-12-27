@@ -71,7 +71,7 @@ func _length(clip: StringName) -> float:
 
 func test_every_clip_exists_and_is_used() -> void:
 	for clip: StringName in Voices.all_clips():
-		check(_length(clip) > 0.15 and _length(clip) < 4.2, "%s takes %.1f s" % [clip, _length(clip)])
+		check(_length(clip) > 0.15 and _length(clip) < 4.8, "%s takes %.1f s" % [clip, _length(clip)])
 	for clip: StringName in Voices.TEXTS:
 		check(absf(_length(clip) - Voices.SECONDS.get(clip, 0.0)) < 0.02, "SECONDS of %s is not %.2f" % [clip, _length(clip)])
 	var used: Array = []
@@ -97,7 +97,7 @@ func test_own_voice_and_enough_time() -> void:
 			equal(rule["rank"], Voices.Rank.MAIN, "studio only in the pauses: %s" % moment)
 	for title: StringName in [&"Mic Drop", &"Jhappi Grab", &"56-inch Chest", &"Salt Wave", &"Lathi Sweep", &"Aloo Toss",
 			&"Bharat Jodo Dash", &"Escape Velocity", &"Khaansi Cloud", &"Jhaadu Sweep", &"Dharna",
-			&"Penalty Kick", &"Scooty Ride", &"Cholbe Na!", &"Godi Media", &"Andhbhakt"]:
+			&"Charkha Shield", &"Penalty Kick", &"Scooty Ride", &"Cholbe Na!", &"Godi Media", &"Andhbhakt"]:
 		var owner: StringName = _owner(title)
 		check(owner != &"", "a move is called %s" % title)
 		check(Voices.MOMENTS[title].has(String(owner)), "%s shouts at %s" % [owner, title])
@@ -135,6 +135,23 @@ func test_the_cloud_is_a_cough_or_a_word() -> void:
 		else:
 			equal(heard[0].moment, &"cough", "he coughs")
 	check(words > 0 and words <= Voices.MOST, "%d times with words" % words)
+
+
+## A full bar is rare: its move speaks even in the quiet after another line.
+func test_a_power_always_has_its_words() -> void:
+	for id: StringName in Fighters.ALL:
+		_open(id, Fighters.GANDHI if id != Fighters.GANDHI else Fighters.MODI)
+		for bar: PowerBar in sim.defs[0].bars:
+			var title: StringName = sim.known_move(0, bar.opens).title
+			if title == Voices.CLOUD:
+				continue
+			for i: int in 5:
+				_wait(8.0)
+				_send([FightSim.Event.REFLECT, 1], 2.0)
+				heard.clear()
+				_send([FightSim.Event.GRAB if title == &"Jhappi Grab" else FightSim.Event.SWING, 0, bar.opens], 1.0)
+				check(_lines().size() == 1 and _lines()[0].who == 0, "%s without words" % title)
+		await _close()
 
 
 ## The powers can be told apart: each has its own sound, once.
@@ -304,7 +321,7 @@ func test_whole_matches_sound_natural() -> void:
 			all += 1
 			cut += 1 if line.cut else 0
 			check(last.is_empty() or line.from >= last.to, "%s over %s" % [line.clip, last.get("clip", "")])
-			check(line.clip != last.get("clip", &""), "twice in a row: " + line.clip)
+			check(line.clip != last.get("clip", &"") or line.from > last.to + Voices.AGAIN, "twice in a row: " + line.clip)
 			var own: String = "common" if line.who == Voices.CROWD else String(sim.defs[line.who].id)
 			check(line.clip.begins_with(own + "/"), "%s says %s" % [own, line.clip])
 			var fighting: bool = fights.any(func(f: Vector2) -> bool: return line.from > f.x and line.from < f.y)
